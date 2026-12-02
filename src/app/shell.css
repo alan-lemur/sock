@@ -1,0 +1,325 @@
+/* Layout and look of the app shell. All colors come from ui/theme.css. */
+
+.shell {
+  display: grid;
+  height: 100%;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: 24px 30px 1fr 22px;
+  grid-template-areas:
+    'menu    menu'
+    'options options'
+    'tools   dock'
+    'status  status';
+  gap: 1px;
+  background: var(--border);
+}
+
+.shell > * {
+  background: var(--bg-panel);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- Menu bar ---------- */
+.menubar {
+  grid-area: menu;
+  display: flex;
+  align-items: stretch;
+  padding: 0 4px;
+}
+.menubar-logo {
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 6px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.menu {
+  position: relative;
+  display: flex;
+}
+.menu-title {
+  background: none;
+  border: 0;
+  padding: 0 8px;
+  cursor: default;
+}
+.menu-title:hover,
+.menu-title.is-open {
+  background: var(--bg-hover);
+}
+.menu-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  min-width: 240px;
+  padding: 4px 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 14px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: default;
+}
+.menu-item:not(:disabled):hover {
+  background: var(--accent);
+  color: #fff;
+}
+.menu-item:disabled {
+  color: var(--text-faint);
+}
+.menu-shortcut {
+  color: var(--text-dim);
+  margin-left: 24px;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border-soft);
+}
+
+/* ---------- Options bar ---------- */
+.optionsbar {
+  grid-area: options;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--bg-panel-2);
+}
+.optionsbar-name {
+  font-weight: 600;
+}
+.optionsbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-soft);
+}
+.optionsbar-hint {
+  color: var(--text-dim);
+}
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+}
+.tool-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: var(--text-dim);
+}
+.tool-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.tool-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- Viewport ---------- */
+.viewport-area {
+  position: relative;
+  height: 100%;
+  background: var(--bg-viewport);
+}
+.viewport-overlay {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+}
+.viewport-btn {
+  padding: 3px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  opacity: 0.9;
+}
+.viewport-btn:hover {
+  opacity: 1;
+  background: var(--bg-hover);
+}
+
+/* ---------- Status bar ---------- */
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 10px;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+.statusbar .coords {
+  white-space: pre;
+}
+.statusbar-right {
+  margin-left: auto;
+}
+
+/* ---------- Options bar controls ---------- */
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+}
+.opt .select {
+  width: auto;
+  min-width: 70px;
+}
+.opt-readout {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+
+/* ---------- Dock (dockview themed with SOCK tokens) ---------- */
+.dock-area {
+  grid-area: dock;
+  min-height: 0;
+}
+.sock-dock .dockview-theme-dark,
+.sock-dock .dv-dockview {
+  --dv-group-view-background-color: var(--bg-panel);
+  --dv-tabs-and-actions-container-background-color: var(--bg-panel-2);
+  --dv-tabs-and-actions-container-height: 24px;
+  --dv-tabs-and-actions-container-font-size: var(--fs-ui);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg-panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg-panel-2);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg-panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg-panel-2);
+  --dv-activegroup-visiblepanel-tab-color: var(--text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--text-dim);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--text-dim);
+  --dv-tab-divider-color: var(--border);
+  --dv-separator-border: var(--border);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-drag-over-background-color: var(--accent-soft);
+  --dv-drag-over-border-color: var(--accent);
+  --dv-icon-hover-background-color: var(--bg-hover);
+  --dv-active-sash-color: var(--accent);
+  color-scheme: inherit;
+  font-family: var(--font-ui);
+}
+.sock-dock .dv-tab {
+  padding: 0 10px;
+}
+.sock-dock .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--border);
+}
+.sock-dock .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* ---------- Command palette ---------- */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.25);
+}
+.palette {
+  position: absolute;
+  top: 80px;
+  left: 50%;
+  width: min(520px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.palette-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--bg-input);
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.palette-list {
+  max-height: 340px;
+  overflow: auto;
+  padding: 4px 0;
+}
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+}
+.palette-item.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+.palette-item.is-active .palette-cat,
+.palette-item.is-active .menu-shortcut {
+  color: rgba(255, 255, 255, 0.8);
+}
+.palette-item .grow {
+  flex: 1;
+}
+.palette-cat {
+  width: 64px;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.palette-empty {
+  padding: 8px 12px;
+  color: var(--text-faint);
+}
+
+.viewport-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: #b8452f;
+  color: #fff;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.mode-switch {
+  margin-left: auto;
+}
+.mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 10px;
+}
+.mode-switch button.is-active.test {
+  background: #b8452f;
+  color: #fff;
+}
+.tool-btn:disabled {
+  opacity: 0.35;
+}

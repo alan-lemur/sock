@@ -1,0 +1,61 @@
+# SOCK
+
+Build it, then test it: a 3D design-and-test tool for engineers, using real units, real materials and real engineering results.
+
+## Run it
+
+```bash
+npm install      # once, or after pulling new dependencies
+npm run dev      # start the app, then open the address it prints
+npm test         # run the automated tests
+```
+
+## Conventions
+
+- Everything is stored in SI units (meters, kilograms, newtons, pascals). Values are converted only for display.
+- In the 3D scene, 1 unit = 1 meter and Y points up.
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| `src/app/` | The app shell: menu bar, options bar, toolbar, panels, status bar, shortcuts |
+| `src/ui/` | Theme colors and shared widgets |
+| `src/viewport/` | The 3D view |
+| `src/core/` | Plain TypeScript engineering logic: units, materials, parts, design model, mass properties, file format. No React or 3D code here. |
+| `src/sim/` | The physics simulation (Rapier): turns a design + test setup into bodies, joints, motors and loads. No React. |
+| `src/editor/` | The design being edited: undo/redo store, editing actions, save/open/autosave |
+| `src/app/panels/` | Properties, Parts Library, Materials, Layers, Console |
+
+## Milestones
+
+- [x] 0. Setup and hello-world 3D scene
+- [x] 1. Editor: placement, parts library, materials, undo, save/load
+- [x] 2. Test mode: physics, joints, motors, loads, clamps
+- [ ] 3. Results: stress coloring, failures, graphs, safety factor report
+- [ ] 4. Structural frame solver, validated against textbook answers
+- [ ] 5. Logic blocks and JavaScript
+- [ ] 6. Import/export and units toggle
+- [ ] 7. Desktop app (Tauri)
+
+## Accuracy notes (Milestone 1)
+
+- Beam cross-section areas include corner/root radii and match EN 10219 / EN 10365 handbook values within 1% (see `src/core/parts.test.ts`).
+- Material values are typical handbook numbers. Each material is tagged *reliable*, *variable* or *rough* in the app.
+- Motors, hinges, pistons and springs use the mass you type from a datasheet.
+- Gear mass uses the pitch circle as a solid disc (about 5% off). Wheels are solid discs.
+
+## Physics validation (Milestone 2)
+
+`src/sim/physics.test.ts` runs small designs and compares them with textbook answers:
+
+| Check | Textbook answer | Measured error |
+|---|---|---|
+| Free fall | h = ½gt² | +0.02% |
+| Pendulum period | T = 2π√(I/mgd) | < 0.01% |
+| Mass on spring | T = 2π√(m/k) | −0.01% |
+| Motor spin-up / final speed | τ = Iω₀/T_stall, ω → ω₀ | +0.6% / +0.04% |
+| Piston speed / stroke | x = v·t, stops at stroke | −0.2% / 0.0% |
+| Block on slope | slides iff tan θ > μ | +0.02% |
+
+Motion of jointed mechanisms is labeled *estimate (validated)*. Impacts and wind are *rough*: collision shapes are simplified and drag uses box outlines with Cd = 1.1. Stress numbers never come from the physics engine.

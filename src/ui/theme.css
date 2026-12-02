@@ -1,0 +1,84 @@
+/*
+  SOCK theme tokens.
+  Every color in the app comes from these variables, so switching
+  between dark and light only means changing data-theme on <html>.
+  The accent color is used ONLY for selection and active states.
+*/
+
+:root,
+:root[data-theme='dark'] {
+  --bg-app: #1e1e1e;          /* behind everything */
+  --bg-panel: #262626;        /* menu bar, toolbars, panels */
+  --bg-panel-2: #2e2e2e;      /* panel headers, tab strips */
+  --bg-input: #1a1a1a;        /* text fields */
+  --bg-hover: #353535;
+  --bg-viewport: #3a3a3a;     /* the 3D workspace, slightly lighter */
+  --border: #141414;
+  --border-soft: #3a3a3a;
+  --text: #d4d4d4;
+  --text-dim: #8c8c8c;
+  --text-faint: #5e5e5e;
+  --accent: #2f7fe0;
+  --accent-soft: rgba(47, 127, 224, 0.22);
+  --grid-cell: #4a4a4a;
+  --grid-section: #5c5c5c;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg-app: #d6d6d6;
+  --bg-panel: #ececec;
+  --bg-panel-2: #e2e2e2;
+  --bg-input: #ffffff;
+  --bg-hover: #dcdcdc;
+  --bg-viewport: #c9cbce;
+  --border: #b4b4b4;
+  --border-soft: #cfcfcf;
+  --text: #1f1f1f;
+  --text-dim: #5c5c5c;
+  --text-faint: #9a9a9a;
+  --accent: #1f6fd1;
+  --accent-soft: rgba(31, 111, 209, 0.18);
+  --grid-cell: #b3b5b8;
+  --grid-section: #9a9c9f;
+  color-scheme: light;
+}
+
+:root {
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --fs-ui: 11.5px;
+  --fs-small: 10.5px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Numbers line up in columns everywhere they appear. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
