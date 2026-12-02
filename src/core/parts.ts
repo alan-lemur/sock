@@ -101,39 +101,6 @@ export function sectionArea(p: Params): number {
   return 0
 }
 
-/**
- * Second moments of area of the cross-section, m⁴ (corner radii ignored here;
- * the frame solver in Milestone 4 will refine these):
- *   Iw = ∫x² dA  (x along the section width, local X)
- *   Ih = ∫z² dA  (z along the section height, local Z) — the "strong axis" for I-beams
- */
-export function sectionSecondMoments(p: Params): { Iw: number; Ih: number } {
-  const b = n(p, 'width'), h = n(p, 'height'), t = n(p, 'wall'), D = n(p, 'diameter')
-  switch (p.section as SectionType) {
-    case 'rect-tube': {
-      const bi = b - 2 * t, hi = h - 2 * t
-      return { Ih: (b * h ** 3 - bi * hi ** 3) / 12, Iw: (h * b ** 3 - hi * bi ** 3) / 12 }
-    }
-    case 'round-tube': {
-      const I = (Math.PI * (D ** 4 - (D - 2 * t) ** 4)) / 64
-      return { Iw: I, Ih: I }
-    }
-    case 'i-beam': {
-      const tf = n(p, 'flangeThickness'), tw = n(p, 'webThickness')
-      return {
-        Ih: (b * h ** 3 - (b - tw) * (h - 2 * tf) ** 3) / 12,
-        Iw: (2 * tf * b ** 3 + (h - 2 * tf) * tw ** 3) / 12,
-      }
-    }
-    case 'solid-round': {
-      const I = (Math.PI * D ** 4) / 64
-      return { Iw: I, Ih: I }
-    }
-    default:
-      return { Ih: (b * h ** 3) / 12, Iw: (h * b ** 3) / 12 }
-  }
-}
-
 function validateBeam(p: Params): string | null {
   const b = n(p, 'width'), h = n(p, 'height'), t = n(p, 'wall'), D = n(p, 'diameter')
   switch (p.section as SectionType) {

@@ -23,6 +23,7 @@ npm test         # run the automated tests
 | `src/ui/` | Theme colors and shared widgets |
 | `src/viewport/` | The 3D view |
 | `src/core/` | Plain TypeScript engineering logic: units, materials, parts, design model, mass properties, file format. No React or 3D code here. |
+| `src/solver/` | The structural solver: 3D frame analysis by the direct stiffness method, plus the plug-in interface for future solvers. No React. |
 | `src/sim/` | The physics simulation (Rapier): turns a design + test setup into bodies, joints, motors and loads. No React. |
 | `src/editor/` | The design being edited: undo/redo store, editing actions, save/open/autosave |
 | `src/app/panels/` | Properties, Parts Library, Materials, Layers, Console |
@@ -33,7 +34,7 @@ npm test         # run the automated tests
 - [x] 1. Editor: placement, parts library, materials, undo, save/load
 - [x] 2. Test mode: physics, joints, motors, loads, clamps
 - [ ] 3. Results: stress coloring, failures, graphs, safety factor report
-- [ ] 4. Structural frame solver, validated against textbook answers
+- [x] 4. Structural frame solver, validated against textbook answers (built before 3)
 - [ ] 5. Logic blocks and JavaScript
 - [ ] 6. Import/export and units toggle
 - [ ] 7. Desktop app (Tauri)
@@ -59,3 +60,18 @@ npm test         # run the automated tests
 | Block on slope | slides iff tan θ > μ | +0.02% |
 
 Motion of jointed mechanisms is labeled *estimate (validated)*. Impacts and wind are *rough*: collision shapes are simplified and drag uses box outlines with Cd = 1.1. Stress numbers never come from the physics engine.
+
+## Structural solver validation (Milestone 4)
+
+`src/solver/frame.test.ts` (all match to better than 1 part in 10⁹):
+
+- Cantilever, tip load: δ = PL³/3EI, θ = PL²/2EI, M = PL (both bending axes)
+- Simply supported, center load: δ = PL³/48EI, M = PL/4
+- Simply supported, uniform load: δ = 5wL⁴/384EI
+- Propped cantilever (indeterminate): R = 5P/16, M = 3PL/16
+- Axial bar δ = PL/EA; shaft twist φ = TL/GJ
+- 3D L-bracket (bending + torsion): δ = P(a³+b³)/3EI + Pab²/GJ
+- Triangular truss by the method of joints
+- An unsupported structure is reported as a mechanism
+
+`src/core/sections.test.ts` checks section properties against EN 10365 / EN 10219 steel tables (IPE 100, SHS 40×40×3, CHS 48.3×3.2) within 1–3%.

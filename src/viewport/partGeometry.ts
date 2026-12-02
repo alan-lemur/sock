@@ -8,66 +8,19 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Params, PartKind } from '../core/parts'
+import { sectionOutline } from '../core/sections'
 
 const n = (p: Params, key: string) => Number(p[key])
-
-function roundedRectPath(path: THREE.Path, w: number, h: number, r: number) {
-  const x = -w / 2, y = -h / 2
-  r = Math.max(0, Math.min(r, w / 2, h / 2))
-  path.moveTo(x + r, y)
-  path.lineTo(x + w - r, y)
-  if (r) path.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false)
-  path.lineTo(x + w, y + h - r)
-  if (r) path.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false)
-  path.lineTo(x + r, y + h)
-  if (r) path.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false)
-  path.lineTo(x, y + r)
-  if (r) path.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false)
-  path.closePath()
-}
 
 function circlePath(path: THREE.Path, r: number) {
   path.absarc(0, 0, r, 0, Math.PI * 2, false)
 }
 
-/** The beam's cross-section as a 2D shape (x = width, y = height). */
+/** The beam's cross-section as a 2D shape, from the same outline the solver integrates. */
 function beamSection(p: Params): THREE.Shape {
-  const s = new THREE.Shape()
-  const b = n(p, 'width'), h = n(p, 'height'), t = n(p, 'wall'), D = n(p, 'diameter')
-  switch (p.section) {
-    case 'rect-tube': {
-      const ro = n(p, 'cornerRadius')
-      roundedRectPath(s, b, h, ro)
-      const hole = new THREE.Path()
-      roundedRectPath(hole, b - 2 * t, h - 2 * t, Math.max(ro - t, 0))
-      s.holes.push(hole)
-      break
-    }
-    case 'round-tube': {
-      circlePath(s, D / 2)
-      const hole = new THREE.Path()
-      circlePath(hole, D / 2 - t)
-      s.holes.push(hole)
-      break
-    }
-    case 'i-beam': {
-      const tf = n(p, 'flangeThickness'), tw = n(p, 'webThickness')
-      const pts: [number, number][] = [
-        [-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, -h / 2 + tf], [tw / 2, -h / 2 + tf],
-        [tw / 2, h / 2 - tf], [b / 2, h / 2 - tf], [b / 2, h / 2], [-b / 2, h / 2],
-        [-b / 2, h / 2 - tf], [-tw / 2, h / 2 - tf], [-tw / 2, -h / 2 + tf], [-b / 2, -h / 2 + tf],
-      ]
-      s.moveTo(...pts[0])
-      pts.slice(1).forEach((pt) => s.lineTo(...pt))
-      s.closePath()
-      break
-    }
-    case 'solid-round':
-      circlePath(s, D / 2)
-      break
-    default:
-      roundedRectPath(s, b, h, 0)
-  }
+  const { outer, holes } = sectionOutline(p)
+  const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)))
+  for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))))
   return s
 }
 

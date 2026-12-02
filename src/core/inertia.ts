@@ -15,7 +15,8 @@
 import type { Vec3 } from './math'
 import type { Part } from './design'
 import { partMassProps } from './massProps'
-import { getPartDef, sectionArea, sectionSecondMoments, type Params } from './parts'
+import { getPartDef, sectionArea, type Params } from './parts'
+import { sectionProperties } from './sections'
 
 const n = (p: Params, key: string) => Number(p[key])
 
@@ -51,7 +52,7 @@ export function partInertia(part: Part): PartInertia {
     case 'beam': {
       const L = n(p, 'length')
       const A = sectionArea(p)
-      const { Iw, Ih } = sectionSecondMoments(p)
+      const { Iw, Ih } = sectionProperties(p)
       const rhoL = A > 0 ? mass / A : 0 // mass per unit area of section × length
       inertia = [rhoL * Ih + (mass * L * L) / 12, rhoL * (Iw + Ih), rhoL * Iw + (mass * L * L) / 12]
       break
