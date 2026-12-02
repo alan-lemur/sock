@@ -175,3 +175,23 @@ describe('physics validation vs. textbook answers', () => {
     expect(relErr(slid, expected)).toBeLessThan(0.05)
   })
 })
+
+describe('recorded forces (input to the structural analysis)', () => {
+  it('contact forces under a resting block add up to its weight', async () => {
+    let block!: Part
+    const d = setup((d) => {
+      block = add(d, createPart(d, 'block', { materialId: 'steel-a36', params: { length: 0.1, height: 0.1, width: 0.1 } }))
+    })
+    const sim = await Simulation.create(d, d.tests[0])
+    sim.runUntil(1)
+    const frame = sim.frames[sim.frames.length - 1]
+    let up = 0
+    for (const c of frame.forces!.contacts) {
+      // Force on the block: +normal·F if the block is body 2, −normal·F if body 1.
+      const sign = c.b2 === 0 ? 1 : c.b1 === 0 ? -1 : 0
+      up += sign * c.normal[1] * c.force
+    }
+    expect(relErr(up, partInertia(block).mass * g)).toBeLessThan(0.01)
+    sim.dispose()
+  })
+})

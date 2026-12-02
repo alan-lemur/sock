@@ -365,3 +365,71 @@
 .lagging {
   color: #d6a542;
 }
+
+/* Results */
+.verdict {
+  margin: 4px 0 4px;
+  padding: 6px 8px;
+  border-left: 3px solid;
+  font-size: var(--fs-ui);
+}
+.verdict.ok {
+  border-color: #5fae6b;
+  background: rgba(95, 174, 107, 0.12);
+}
+.verdict.bad {
+  border-color: #e0605c;
+  background: rgba(224, 96, 92, 0.14);
+}
+td.bad,
+.bad {
+  color: #e0605c;
+  font-weight: 600;
+}
+.event {
+  margin: 3px 0;
+  padding: 4px 6px;
+  border-left: 2px solid #e0605c;
+  cursor: pointer;
+}
+.event:hover {
+  background: var(--bg-hover);
+}
+.event ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.table tbody tr {
+  cursor: default;
+}
+
+/* Graphs */
+.graph-panel {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+}
+.graph-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.graph-bar .select {
+  width: auto;
+  max-width: 340px;
+}
+.graph-box {
+  flex: 1;
+  min-height: 100px;
+}
+.graph-box .u-over {
+  cursor: crosshair;
+}

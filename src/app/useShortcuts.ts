@@ -26,6 +26,7 @@ export function useShortcuts() {
         if (e.key === 'Escape') {
           if (ui.mode === 'test') stopTest()
           else if (ui.jointFirst) ui.set({ jointFirst: null })
+          else if (ui.measure.length) ui.set({ measure: [] })
           else if (placing || ui.tool === 'joint') ui.setTool('select')
           else useDesign.getState().select([])
           return

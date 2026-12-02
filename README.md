@@ -23,6 +23,7 @@ npm test         # run the automated tests
 | `src/ui/` | Theme colors and shared widgets |
 | `src/viewport/` | The 3D view |
 | `src/core/` | Plain TypeScript engineering logic: units, materials, parts, design model, mass properties, file format. No React or 3D code here. |
+| `src/analysis/` | Structural results of a test: joint/contact forces from equilibrium, frame model per assembly, stresses, failures, report. |
 | `src/solver/` | The structural solver: 3D frame analysis by the direct stiffness method, plus the plug-in interface for future solvers. No React. |
 | `src/sim/` | The physics simulation (Rapier): turns a design + test setup into bodies, joints, motors and loads. No React. |
 | `src/editor/` | The design being edited: undo/redo store, editing actions, save/open/autosave |
@@ -33,7 +34,7 @@ npm test         # run the automated tests
 - [x] 0. Setup and hello-world 3D scene
 - [x] 1. Editor: placement, parts library, materials, undo, save/load
 - [x] 2. Test mode: physics, joints, motors, loads, clamps
-- [ ] 3. Results: stress coloring, failures, graphs, safety factor report
+- [x] 3. Results: stress coloring, failures, graphs, safety factor report
 - [x] 4. Structural frame solver, validated against textbook answers (built before 3)
 - [ ] 5. Logic blocks and JavaScript
 - [ ] 6. Import/export and units toggle
@@ -75,3 +76,7 @@ Motion of jointed mechanisms is labeled *estimate (validated)*. Impacts and wind
 - An unsupported structure is reported as a mechanism
 
 `src/core/sections.test.ts` checks section properties against EN 10365 / EN 10219 steel tables (IPE 100, SHS 40×40×3, CHS 48.3×3.2) within 1–3%.
+
+## Results (Milestone 3)
+
+For every recorded frame of a test, SOCK finds the forces in every joint and contact from each body's equation of motion (Newton–Euler), then solves each welded/bolted assembly with the frame solver, including inertia (d'Alembert) loads. Beams are colored by utilization (stress ÷ limit) or von Mises stress; the first time a part reaches its limit is logged with the loads acting on it. `src/analysis/analysis.test.ts` checks cantilever root stress against σ = M·c/I within 1%, near-zero stress in free fall, and that every body balances.

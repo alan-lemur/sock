@@ -25,8 +25,8 @@ function beamSection(p: Params): THREE.Shape {
 }
 
 /** Extrude a 2D shape `depth` along +Y (shape x → X, shape y → -Z). */
-function extrudeUp(shape: THREE.Shape, depth: number, curveSegments = 24): THREE.BufferGeometry {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments })
+function extrudeUp(shape: THREE.Shape, depth: number, curveSegments = 24, steps = 1): THREE.BufferGeometry {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments, steps })
   g.rotateX(-Math.PI / 2)
   return g
 }
@@ -208,5 +208,15 @@ export function springCoil(params: Params): THREE.BufferGeometry {
     g = new THREE.TubeGeometry(new Helix(R, L - 2 * wire, coils), coils * 32, wire, 8, false).translate(0, wire, 0)
     cache.set(key, g)
   }
+  return g
+}
+
+/**
+ * A beam with many rings of vertices along its length, so results colors
+ * can change smoothly along it (a plain extrusion only has vertices at the ends).
+ */
+export function beamResultsGeometry(params: Params): THREE.BufferGeometry {
+  const g = extrudeUp(beamSection(params), n(params, 'length'), 12, 64)
+  g.computeBoundingBox()
   return g
 }

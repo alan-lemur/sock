@@ -32,7 +32,7 @@ export const PANELS: PanelInfo[] = [
 const title = (id: string) => PANELS.find((p) => p.id === id)!.title
 
 let api: DockviewApi | null = null
-const LAYOUT_KEY = 'sock.layout.v2' // bump when panels are added, so old layouts reset
+const LAYOUT_KEY = 'sock.layout.v3' // bump when panels are added, so old layouts reset
 const CUSTOM_KEY = 'sock.workspace.custom'
 
 type Placement = { id: string; ref?: string; dir?: 'right' | 'left' | 'below' | 'above' | 'within'; size?: number; inactive?: boolean }
@@ -51,18 +51,20 @@ const LAYOUTS: Record<string, Placement[]> = {
   ],
   test: [
     { id: 'viewport' },
-    { id: 'controls', ref: 'viewport', dir: 'right', size: 300 },
+    { id: 'controls', ref: 'viewport', dir: 'right', size: 310 },
     { id: 'properties', ref: 'controls', dir: 'within', inactive: true },
-    { id: 'testSetup', ref: 'controls', dir: 'below' },
-    { id: 'logic', ref: 'testSetup', dir: 'within', inactive: true },
-    { id: 'timeline', ref: 'viewport', dir: 'below', size: 150 },
+    { id: 'results', ref: 'controls', dir: 'below' },
+    { id: 'testSetup', ref: 'results', dir: 'within', inactive: true },
+    { id: 'timeline', ref: 'viewport', dir: 'below', size: 190 },
+    { id: 'graphs', ref: 'timeline', dir: 'within', inactive: true },
     { id: 'console', ref: 'timeline', dir: 'within', inactive: true },
   ],
   analyze: [
     { id: 'viewport' },
-    { id: 'results', ref: 'viewport', dir: 'right', size: 320 },
-    { id: 'properties', ref: 'results', dir: 'below' },
-    { id: 'graphs', ref: 'viewport', dir: 'below', size: 240 },
+    { id: 'results', ref: 'viewport', dir: 'right', size: 360 },
+    { id: 'properties', ref: 'results', dir: 'within', inactive: true },
+    { id: 'graphs', ref: 'viewport', dir: 'below', size: 260 },
+    { id: 'timeline', ref: 'graphs', dir: 'within', inactive: true },
     { id: 'console', ref: 'graphs', dir: 'within', inactive: true },
   ],
 }

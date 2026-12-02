@@ -18,7 +18,7 @@ const MENUS: Record<string, string[]> = {
     .map((k) => (k === '-' ? k : `insert.${k}`))
     .filter((id) => id === '-' || PART_DEFS.some((d) => `insert.${d.kind}` === id)),
   Simulate: ['sim.run', 'sim.step', 'sim.restart', 'sim.stop', '-', 'panel.testSetup', 'panel.controls', 'panel.timeline'],
-  Analyze: ['!Stress (Milestone 3)', '!Safety Factor Report (Milestone 3)'],
+  Analyze: ['panel.results', 'panel.graphs', '-', 'workspace.analyze'],
   Window: [...WORKSPACES.map((w) => `workspace.${w.id}`), 'workspace.save', '-', ...PANELS.filter((p) => p.id !== 'viewport').map((p) => `panel.${p.id}`)],
   Help: ['view.palette'],
 }

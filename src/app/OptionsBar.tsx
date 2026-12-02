@@ -4,6 +4,7 @@
   which joint type to make.
 */
 import { getPartDef, PART_DEFS } from '../core/parts'
+import { formatQuantity } from '../core/units'
 import { useDesign } from '../editor/designStore'
 import { useUi } from './store'
 import { toolById } from './tools'
@@ -111,6 +112,18 @@ function JointOptions() {
   )
 }
 
+function MeasureReadout({ hint }: { hint: string }) {
+  const pts = useUi((s) => s.measure)
+  if (pts.length < 2) return <span className="optionsbar-hint">{pts.length === 1 ? 'Click the second point.' : hint}</span>
+  const d = [0, 1, 2].map((k) => pts[1][k] - pts[0][k])
+  const fmt = (m: number) => formatQuantity(m, 'length', 'mm', 2)
+  return (
+    <span className="opt-readout num" style={{ color: 'var(--text)' }}>
+      Distance {fmt(Math.hypot(d[0], d[1], d[2]))} · ΔX {fmt(d[0])} · ΔY {fmt(d[1])} · ΔZ {fmt(d[2])}
+    </span>
+  )
+}
+
 export function OptionsBar() {
   const tool = toolById(useUi((s) => s.tool))
   const mode = useUi((s) => s.mode)
@@ -147,9 +160,8 @@ export function OptionsBar() {
       )}
       {(tool.id === 'snap' || tool.id === 'free') && <PlaceOptions />}
       {tool.id === 'joint' && <JointOptions />}
-      {(tool.id === 'load' || tool.id === 'clamp' || tool.id === 'measure') && (
-        <span className="optionsbar-hint">{tool.id === 'measure' ? `${tool.hint} Arrives in Milestone 3.` : tool.hint}</span>
-      )}
+      {(tool.id === 'load' || tool.id === 'clamp') && <span className="optionsbar-hint">{tool.hint}</span>}
+      {tool.id === 'measure' && <MeasureReadout hint={tool.hint} />}
       <ModeSwitch />
     </div>
   )

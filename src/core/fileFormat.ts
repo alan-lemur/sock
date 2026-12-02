@@ -44,6 +44,7 @@ const connectionSchema = z.object({
   b: z.string(),
   anchor: vec3,
   axis: vec3,
+  rating: z.object({ force: z.number().positive(), moment: z.number().positive().optional() }).optional(),
 })
 
 const loadSchema = z.object({

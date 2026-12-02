@@ -38,6 +38,8 @@ export interface Connection {
   anchor: Vec3
   /** Hinge rotation axis or slider direction (unit vector, world). */
   axis: Vec3
+  /** Optional rated strength of a fixed connection (e.g. from a bolt or weld chart). Unrated joints are reported but not checked. */
+  rating?: { force: number; moment?: number }
 }
 
 export interface DesignMeta {

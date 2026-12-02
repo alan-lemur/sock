@@ -45,7 +45,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'joint', label: 'Joint', key: 'J', icon: Link, hint: 'Pick two parts to connect them with a joint.' },
   { id: 'load', label: 'Load / Force', key: 'L', icon: ArrowDownToLine, hint: 'Click a face to add a 100 N force pushing into it. Edit it in Test Setup.' },
   { id: 'clamp', label: 'Clamp', key: 'C', icon: Anchor, hint: 'Click a part to bolt it to the world, like a test bench vise. Click again to release.' },
-  { id: 'measure', label: 'Measure', key: 'M', icon: Ruler, hint: 'Click two points to measure the distance between them.' },
+  { id: 'measure', label: 'Measure', key: 'M', icon: Ruler, hint: 'Click two points on parts or the floor to measure between them. Esc clears.' },
 ]
 
 export const toolById = (id: ToolId) => TOOLS.find((t) => t.id === id)!

@@ -119,7 +119,7 @@ export interface SectionProps {
 }
 
 /** Torsion constant J and peak torsional shear per unit torque (closed-form formulas). */
-function sectionTorsion(p: Params, A: number): { J: number; torsionFactor: number } {
+function sectionTorsion(p: Params): { J: number; torsionFactor: number } {
   const b = n(p, 'width'), h = n(p, 'height'), t = n(p, 'wall'), D = n(p, 'diameter')
   switch (p.section as SectionType) {
     case 'round-tube': {
@@ -156,7 +156,6 @@ function sectionTorsion(p: Params, A: number): { J: number; torsionFactor: numbe
       return { J, torsionFactor: tau }
     }
   }
-  void A
 }
 
 export function sectionProperties(p: Params): SectionProps {
@@ -178,7 +177,7 @@ export function sectionProperties(p: Params): SectionProps {
     A = (Math.PI / 4) * (D * D - d * d)
     Ih = Iw = (Math.PI / 64) * (D ** 4 - d ** 4)
   }
-  const { J, torsionFactor } = sectionTorsion(p, A)
+  const { J, torsionFactor } = sectionTorsion(p)
   let kh = 1.5, kw = 1.5
   if (section === 'solid-round') kh = kw = 4 / 3
   if (section === 'round-tube') kh = kw = 2

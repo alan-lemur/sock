@@ -68,6 +68,12 @@ interface UiState {
   frameCount: number
   /** Control sliders (−1…1) per actuator part id. */
   controls: Record<string, number>
+  /** How parts are colored in Test mode. */
+  colorMode: 'material' | 'utilization' | 'stress'
+  /** Increases when new structural results are available (panels re-read them). */
+  resultsVersion: number
+  /** Measure tool: picked points. */
+  measure: [number, number, number][]
 
   setTool: (tool: ToolId) => void
   toggleTheme: () => void
@@ -106,6 +112,9 @@ export const useUi = create<UiState>((set) => ({
   scrubFrame: null,
   frameCount: 0,
   controls: {},
+  colorMode: 'utilization',
+  resultsVersion: 0,
+  measure: [],
 
   setTool: (tool) => set({ tool, jointFirst: null }),
   toggleTheme: () =>

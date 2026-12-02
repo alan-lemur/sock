@@ -11,16 +11,24 @@
   accurately; the Timeline shows the real-time factor.
 */
 import { Simulation } from '../sim/Simulation'
+import { AnalysisRun } from '../analysis/run'
 import { useDesign } from '../editor/designStore'
 import { activeTest } from '../editor/testActions'
 import { log, useUi } from './store'
 
 let sim: Simulation | null = null
+/** Structural analysis of the current (or last) test. Kept after Stop so Results can be read in Build mode. */
+let run: AnalysisRun | null = null
+let runTestName = ''
 let starting = false
+let lastResultsPublish = 0
 const keysDown = new Set<string>()
 let lastUiUpdate = 0
 
+/** The current or most recent test's simulation (it is kept after Stop for results). */
 export const currentSim = () => sim
+export const currentRun = () => run
+export const currentRunTestName = () => runTestName
 
 const keyName = (k: string) => (k.length === 1 ? k.toLowerCase() : k)
 
@@ -38,7 +46,7 @@ function onBlur() {
 }
 
 export async function startTest() {
-  if (sim || starting) return
+  if (useUi.getState().mode === 'test' || starting) return
   starting = true
   try {
     const design = structuredClone(useDesign.getState().design)
@@ -47,7 +55,13 @@ export async function startTest() {
       return
     }
     const test = activeTest(design)
+    sim?.dispose()
+    sim = null
+    run = null
     sim = await Simulation.create(design, test)
+    run = new AnalysisRun(sim, design, test)
+    runTestName = test.name
+    run.errors.forEach((e) => log(`Structural analysis: ${e}`, 'warn'))
     log(`Test "${test.name}" started: ${design.parts.length} parts → ${sim.bodies.length} rigid bodies, ${sim.actuators.length} moving joints, ${test.stepRate} steps/s.`)
     sim.warnings.forEach((w) => log(w, 'warn'))
     sim.notes.forEach((n) => log(n))
@@ -65,9 +79,9 @@ export async function startTest() {
 }
 
 export function stopTest() {
-  if (!sim) return
-  sim.dispose()
-  sim = null
+  if (!sim || useUi.getState().mode !== 'test') return
+  // Keep the simulation and its analysis for the Results panel; finish analyzing what was recorded.
+  run?.processPending(300)
   keysDown.clear()
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
@@ -89,7 +103,7 @@ export function togglePlay() {
 
 /** Run exactly one physics frame (1/60 s) while paused. */
 export function stepOnce() {
-  if (!sim) return
+  if (!sim || useUi.getState().mode !== 'test') return
   useUi.getState().set({ playing: false, scrubFrame: null })
   applyCommands(sim)
   sim.runUntil(sim.t + 1 / 60)
@@ -121,7 +135,11 @@ const MAX_STEP_TIME_MS = 12 // leave time for drawing at 60 fps
 /** Called once per screen frame by the 3D view. */
 export function advance(frameSeconds: number) {
   const ui = useUi.getState()
-  if (!sim || !ui.playing || ui.scrubFrame !== null) return
+  if (!sim || ui.mode !== 'test') return
+  if (!ui.playing || ui.scrubFrame !== null) {
+    analyzeSome(10)
+    return
+  }
   const test = activeTest(useDesign.getState().design)
   const wanted = Math.min(frameSeconds, 1 / 20) * ui.simSpeed
   const target = Math.min(sim.t + wanted, test.duration)
@@ -138,5 +156,22 @@ export function advance(frameSeconds: number) {
     ui.set({ playing: false })
     publish(sim, now, true)
     log(`Test finished at ${sim.t.toFixed(2)} s.`)
+  }
+  analyzeSome(4)
+}
+
+/** Run the structural analysis on recorded frames, within a time budget, and tell panels about new results. */
+function analyzeSome(budgetMs: number) {
+  if (!run || !sim) return
+  const before = run.analyzedUpTo
+  const eventsBefore = run.events.length
+  run.processPending(budgetMs)
+  for (const e of run.events.slice(eventsBefore)) {
+    log(`FAILURE at t = ${e.t.toFixed(3)} s: ${e.name} (${e.mode}, ${(e.utilization * 100).toFixed(0)}% of its limit). ${e.reasons[0] ?? ''}`, 'error')
+  }
+  const now = performance.now()
+  if (run.analyzedUpTo !== before && (now - lastResultsPublish > 250 || run.analyzedUpTo >= sim.frames.length)) {
+    lastResultsPublish = now
+    useUi.getState().set({ resultsVersion: useUi.getState().resultsVersion + 1 })
   }
 }

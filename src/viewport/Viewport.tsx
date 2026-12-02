@@ -26,6 +26,8 @@ import { ComMarker, JointMarkers } from './Markers'
 import { SimLayer } from './SimLayer'
 import { TestMarkers } from './TestMarkers'
 import { TransformGizmo } from './TransformGizmo'
+import { ColorModeSwitch, ResultsLegend } from './ResultsLegend'
+import { MeasureOverlay } from './Measure'
 
 const CAMERA_START: [number, number, number] = [0.45, 0.35, 0.55]
 
@@ -90,6 +92,7 @@ export function Viewport() {
             <JointMarkers />
             <ComMarker />
             <TestMarkers />
+            <MeasureOverlay />
             <TransformGizmo />
           </>
         ) : (
@@ -109,10 +112,12 @@ export function Viewport() {
 
       <div className="viewport-overlay">
         {mode === 'test' && <span className="viewport-badge">TEST</span>}
+        {mode === 'test' && <ColorModeSwitch />}
         <button className="viewport-btn" onClick={toggleProjection} title="Toggle projection (5)">
           {projection === 'perspective' ? 'Perspective' : 'Orthographic'}
         </button>
       </div>
+      {mode === 'test' && <ResultsLegend />}
     </>
   )
 }

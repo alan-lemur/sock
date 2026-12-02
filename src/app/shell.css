@@ -323,3 +323,44 @@
 .tool-btn:disabled {
   opacity: 0.35;
 }
+
+.viewport-seg button {
+  background: var(--bg-panel);
+}
+.legend {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: var(--fs-small);
+  opacity: 0.95;
+}
+.legend-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.legend-body {
+  display: flex;
+  gap: 6px;
+  height: 120px;
+}
+.legend-bar {
+  width: 14px;
+  border: 1px solid var(--border);
+}
+.legend-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--text-dim);
+}
+.legend-key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: var(--text-dim);
+}

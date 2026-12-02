@@ -30,6 +30,4 @@ const placeholder = (text: string) =>
     )
   }
 
-export const ResultsPanel = placeholder('Run a test to see results (Milestone 3).')
 export const LogicPanel = placeholder('Logic blocks arrive in Milestone 5.')
-export const GraphsPanel = placeholder('Time graphs arrive in Milestone 3.')

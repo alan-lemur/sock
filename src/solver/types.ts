@@ -23,6 +23,8 @@ export interface SolverInfo {
 /** A force (and optional moment) acting at a point on a part. Assembly (body) axes. */
 export interface PointLoad {
   partId: string
+  /** Which physics piece of the part (motion parts have two). */
+  piece?: number
   point: Vec3
   force: Vec3
   moment?: Vec3
@@ -31,15 +33,18 @@ export interface PointLoad {
 
 /** Everything acting on one rigid assembly at one instant, in its own (body) axes. */
 export interface AssemblyLoadCase {
-  /** Gravity minus the assembly's linear acceleration at its body origin (m/s²). */
+  /** Gravity minus the acceleration of the assembly's origin (m/s², body axes). Together with
+      omega and alpha this gives the inertia ("d'Alembert") load on every bit of mass. */
   gravity: Vec3
   /** Rigid-body motion, for inertia forces: angular velocity (rad/s) and acceleration (rad/s²). */
   omega: Vec3
   alpha: Vec3
   pointLoads: PointLoad[]
+  /** A load scale (e.g. the assembly's weight) for judging the equilibrium check. */
+  referenceLoad?: number
 }
 
-export type FailureMode = 'yield' | 'tension' | 'compression' | 'buckling'
+export type FailureMode = 'yield' | 'tension' | 'compression' | 'buckling' | 'connection'
 
 export interface PartStress {
   partId: string
@@ -59,6 +64,8 @@ export interface ConnectionForce {
   connectionId: string
   force: number // N
   moment: number // N·m
+  /** Force ÷ rating (or moment ÷ rating), whichever is larger; NaN when the connection has no rating. */
+  utilization: number
 }
 
 export interface AssemblyResult {

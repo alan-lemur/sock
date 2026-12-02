@@ -68,6 +68,68 @@ export interface SimActuator {
   /** Live readouts: angle (rad) or extension (m), and its rate. */
   position: number
   speed: number
+  /** Torque (N·m) or force (N) the actuator applied in the last step. */
+  effort: number
+  /** Piece indices of the base and moving pieces. */
+  p1: number
+  p2: number
+}
+
+/** A rotating or sliding joint between two bodies (from a motion part or the Joint tool). */
+export interface SimJoint {
+  name: string
+  kind: 'revolute' | 'prismatic'
+  b1: number
+  b2: number
+  p1: number // piece on body 1
+  p2: number // piece on body 2
+  anchor1: Vec3 // body-1 frame
+  anchor2: Vec3 // body-2 frame
+  axis: Vec3 // body-1 frame
+  /** The motion part or Joint-tool connection this joint comes from. */
+  partId?: string
+  connectionId?: string
+}
+
+/** A fixed connection INSIDE a rigid body (welded/bolted parts). The structural solver reports its forces. */
+export interface InternalConnection {
+  id: string
+  body: number
+  pieceA: number
+  pieceB: number
+  anchor: Vec3 // body frame
+  name: string
+}
+
+/** A force/torque the simulation applied in a step (motor, piston, spring, load, wind). World axes. */
+export interface Wrench {
+  body: number
+  piece: number
+  point: Vec3
+  force: Vec3
+  torque: Vec3
+  source: string
+}
+
+/** A contact force measured from Rapier (normal part only; friction is found by equilibrium). */
+export interface ContactRecord {
+  b1: number // −1 = ground
+  b2: number
+  piece1: number // −1 = ground or drop weight
+  piece2: number
+  point: Vec3
+  normal: Vec3 // from 1 to 2, world
+  force: number // N, pushes 2 away from 1
+}
+
+export const MOTION_STRIDE = 19
+
+export interface ForceRecord {
+  /** MOTION_STRIDE per body: center of mass (world), linear acc., angular acc., angular velocity,
+      world inertia tensor (xx, xy, xz, yy, yz, zz), mass. */
+  motion: Float64Array
+  wrenches: Wrench[]
+  contacts: ContactRecord[]
 }
 
 export interface SimWeight {
@@ -79,7 +141,8 @@ export interface SimWeight {
 export interface Frame {
   t: number
   poses: Float32Array // 7 numbers per body: x y z qx qy qz qw
-  actuators: Float32Array // 2 numbers per actuator: position, speed
+  actuators: Float32Array // 3 numbers per actuator: position, speed, effort
+  forces?: ForceRecord
 }
 
 export class Simulation {
@@ -92,7 +155,12 @@ export class Simulation {
   /** Accuracy notes that don't need attention for most tests. */
   readonly notes: string[] = []
   readonly frames: Frame[] = []
+  readonly joints: SimJoint[] = []
+  readonly internalConnections: InternalConnection[] = []
+  readonly clampedParts: Set<string>
   readonly dt: number
+  private colliders: { collider: RAPIER.Collider; body: number; piece: number }[] = []
+  private capture: Wrench[] | null = null
   t = 0
   private nextFrame = 0
   private readonly test: TestCase
@@ -105,6 +173,7 @@ export class Simulation {
 
   private constructor(design: Design, test: TestCase) {
     this.test = test
+    this.clampedParts = new Set(test.clamps)
     this.dt = 1 / test.stepRate
     this.world = new RAPIER.World(v3(test.gravity))
     this.world.timestep = this.dt
@@ -186,7 +255,8 @@ export class Simulation {
           } else {
             cd.setDensity(0)
           }
-          this.world.createCollider(cd, body)
+          const collider = this.world.createCollider(cd, body)
+          this.colliders.push({ collider, body: bodyIndex, piece: this.pieces.length - 1 })
         })
       }
     }
@@ -197,11 +267,30 @@ export class Simulation {
       for (const [, members] of clusters) for (const i of members) simPieceOf.set(i, k++)
     }
     this.pieceIndex = (partId: string) => simPieceOf.get(mainPiece(partId))!
+    const simPieceAt = (partId: string, anchorWorld: Vec3) => simPieceOf.get(pieceAt(partId, anchorWorld))!
+
+    for (const c of design.connections) {
+      if (c.type !== 'fixed') continue
+      const anchor = add(c.anchor, lift)
+      const pa = simPieceAt(c.a, anchor)
+      const pb = simPieceAt(c.b, anchor)
+      if (pa === pb) continue
+      const body = this.pieces[pa].body
+      this.internalConnections.push({
+        id: c.id, body, pieceA: pa, pieceB: pb,
+        anchor: sub(anchor, bodyOrigin[body]),
+        name: `${partById.get(c.a)!.name} ↔ ${partById.get(c.b)!.name}`,
+      })
+    }
 
     // 3. Joints
-    const makeJoint = (kind: 'revolute' | 'prismatic', b1: number, b2: number, anchorW: Vec3, axisW: Vec3, limits?: [number, number]) => {
+    const makeJoint = (
+      kind: 'revolute' | 'prismatic', b1: number, b2: number, anchorW: Vec3, axisW: Vec3, limits: [number, number] | undefined,
+      info: { name: string; p1: number; p2: number; partId?: string; connectionId?: string },
+    ) => {
       const a1 = sub(anchorW, bodyOrigin[b1])
       const a2 = sub(anchorW, bodyOrigin[b2])
+      this.joints.push({ kind, b1, b2, anchor1: a1, anchor2: a2, axis: axisW, ...info })
       const data = kind === 'revolute' ? RAPIER.JointData.revolute(v3(a1), v3(a2), v3(axisW)) : RAPIER.JointData.prismatic(v3(a1), v3(a2), v3(axisW))
       const joint = this.world.createImpulseJoint(data, this.bodies[b1], this.bodies[b2], true) as RAPIER.RevoluteImpulseJoint
       joint.setContactsEnabled(false)
@@ -222,8 +311,10 @@ export class Simulation {
       }
       const anchorW = add(part.position, rotate(part.rotation, def.anchor))
       const axisW = rotate(part.rotation, def.axis)
-      const { a1, a2 } = makeJoint(def.kind === 'motor' || def.kind === 'hinge' ? 'revolute' : 'prismatic', b1, b2, anchorW, axisW, def.limits)
-      this.actuators.push({ partId: part.id, name: part.name, kind: def.kind, b1, b2, anchor1: a1, anchor2: a2, axis: axisW, part, command: 0, hold: null, position: 0, speed: 0 })
+      const p1 = simPieceOf.get(index.get(`${part.id}:base`)!)!
+      const p2 = simPieceOf.get(index.get(`${part.id}:moving`)!)!
+      const { a1, a2 } = makeJoint(def.kind === 'motor' || def.kind === 'hinge' ? 'revolute' : 'prismatic', b1, b2, anchorW, axisW, def.limits, { name: part.name, p1, p2, partId: part.id })
+      this.actuators.push({ partId: part.id, name: part.name, kind: def.kind, b1, b2, anchor1: a1, anchor2: a2, axis: axisW, part, command: 0, hold: null, position: 0, speed: 0, effort: 0, p1, p2 })
     }
 
     for (const c of design.connections) {
@@ -237,29 +328,36 @@ export class Simulation {
         continue
       }
       const len = Math.hypot(...c.axis) || 1
-      makeJoint(c.type === 'hinge' ? 'revolute' : 'prismatic', b1, b2, anchor, scale(c.axis, 1 / len))
+      makeJoint(c.type === 'hinge' ? 'revolute' : 'prismatic', b1, b2, anchor, scale(c.axis, 1 / len), undefined, {
+        name: `${c.type === 'hinge' ? 'Hinge' : 'Slider'} ${names}`,
+        p1: simPieceAt(c.a, anchor),
+        p2: simPieceAt(c.b, anchor),
+        connectionId: c.id,
+      })
     }
 
     // 4. Ground and drop weights
     if (test.ground) {
       const ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
-      this.world.createCollider(
+      const collider = this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(500, 0.5, 500).setTranslation(0, -0.5, 0).setFriction(test.friction).setRestitution(test.restitution),
         ground,
       )
+      this.colliders.push({ collider, body: -1, piece: -1 })
     }
     for (const w of test.weights) {
       const size = Math.cbrt(w.mass / 7850) // a steel cube of that mass
       const pos = add(w.target, [0, w.height + size / 2, 0])
       const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setTranslation(pos[0], pos[1], pos[2]))
       const I = (w.mass * size * size) / 6
-      this.world.createCollider(
+      const collider = this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(size / 2, size / 2, size / 2)
           .setMassProperties(w.mass, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 })
           .setFriction(test.friction)
           .setRestitution(test.restitution),
         body,
       )
+      this.colliders.push({ collider, body: this.bodies.length, piece: -1 })
       this.weights.push({ id: w.id, body: this.bodies.length, size })
       this.bodies.push(body)
       bodyOrigin.push(pos)
@@ -317,12 +415,28 @@ export class Simulation {
     return add(fromV(body.linvel()), cross(fromV(body.angvel()), r))
   }
 
+  /** World inertia tensor (xx, xy, xz, yy, yz, zz) about the center of mass, from the principal values. */
+  worldInertia(b: number): [number, number, number, number, number, number] {
+    const body = this.bodies[b]
+    const p = fromV(body.principalInertia())
+    const q = quatMultiply(fromQ(body.rotation()), fromQ(body.principalInertiaLocalFrame()))
+    const ax = [rotate(q, [1, 0, 0]), rotate(q, [0, 1, 0]), rotate(q, [0, 0, 1])]
+    const I = (r: number, c: number) => ax.reduce((s, a, k) => s + p[k] * a[r] * a[c], 0)
+    return [I(0, 0), I(0, 1), I(0, 2), I(1, 1), I(1, 2), I(2, 2)]
+  }
+
   private invInertiaAbout(b: number, axis: Vec3): number {
     const body = this.bodies[b]
     if (body.isFixed()) return 0
-    const m = body.effectiveWorldInvInertia()
-    const [x, y, z] = axis
-    return m.m11 * x * x + m.m22 * y * y + m.m33 * z * z + 2 * (m.m12 * x * y + m.m13 * x * z + m.m23 * y * z)
+    // 1/I about an axis, using the principal axes: Σ (axis·eₖ)² / Iₖ.
+    const p = fromV(body.principalInertia())
+    const q = quatMultiply(fromQ(body.rotation()), fromQ(body.principalInertiaLocalFrame()))
+    return [0, 1, 2].reduce((s, k) => {
+      const e: Vec3 = [0, 0, 0]
+      e[k] = 1
+      const c = dot(axis, rotate(q, e))
+      return s + (p[k] > 0 ? (c * c) / p[k] : 0)
+    }, 0)
   }
 
   /** World pose of a piece's part frame (where its mesh is drawn). */
@@ -336,13 +450,77 @@ export class Simulation {
 
   step() {
     const dt = this.dt
+    const recording = this.t + dt + 1e-9 >= this.nextFrame
+    let before: Vec3[] | null = null
+    if (recording) {
+      this.capture = []
+      before = this.bodies.flatMap((b) => [fromV(b.linvel()), fromV(b.angvel())])
+    }
     for (const a of this.actuators) this.applyActuator(a, dt)
     this.applyLoads(dt)
     this.applyWind(dt)
     this.world.step()
     this.t += dt
     for (const a of this.actuators) this.readActuator(a)
-    if (this.t + 1e-9 >= this.nextFrame) this.record()
+    if (recording) {
+      const forces = this.captureForces(before!, dt)
+      this.capture = null
+      this.record(forces)
+    }
+  }
+
+  private push(body: number, piece: number, point: Vec3, force: Vec3, torque: Vec3, source: string) {
+    this.capture?.push({ body, piece, point, force, torque, source })
+  }
+
+  /** After a recorded step: body accelerations and Rapier's contact forces. */
+  private captureForces(before: Vec3[], dt: number): ForceRecord {
+    const motion = new Float64Array(this.bodies.length * MOTION_STRIDE)
+    this.bodies.forEach((b, i) => {
+      const v = fromV(b.linvel()), w = fromV(b.angvel())
+      const a = scale(sub(v, before[i * 2]), 1 / dt)
+      const alpha = scale(sub(w, before[i * 2 + 1]), 1 / dt)
+      const fixed = b.isFixed()
+      const I = fixed ? null : this.worldInertia(i)
+      motion.set([
+        ...fromV(b.worldCom()),
+        ...(fixed ? [0, 0, 0] : a),
+        ...(fixed ? [0, 0, 0] : alpha),
+        ...w,
+        ...(I ?? [0, 0, 0, 0, 0, 0]),
+        fixed ? 0 : b.mass(),
+      ], i * MOTION_STRIDE)
+    })
+    const contacts: ContactRecord[] = []
+    const info = new Map(this.colliders.map((c) => [c.collider.handle, c]))
+    for (const c1 of this.colliders) {
+      if (c1.body < 0) continue
+      this.world.contactPairsWith(c1.collider, (other) => {
+        const c2 = info.get(other.handle)
+        if (!c2 || (c2.body >= 0 && other.handle < c1.collider.handle)) return // each pair once
+        this.world.contactPair(c1.collider, other, (manifold, flipped) => {
+          // The manifold's "collider 1" is c1 unless flipped.
+          const first = flipped ? other : c1.collider
+          let n = fromV(manifold.normal())
+          if (flipped) n = scale(n, -1) // now points from c1 to c2
+          const pos = fromV(first.translation())
+          const rot = fromQ(first.rotation())
+          for (let k = 0; k < manifold.numContacts(); k++) {
+            const impulse = manifold.contactImpulse(k)
+            if (!(impulse > 0)) continue
+            const local = manifold.localContactPoint1(k)
+            if (!local) continue
+            contacts.push({
+              b1: c1.body, b2: c2.body, piece1: c1.piece, piece2: c2.piece,
+              point: add(pos, rotate(rot, fromV(local))),
+              normal: n,
+              force: impulse / dt,
+            })
+          }
+        })
+      })
+    }
+    return { motion, wrenches: this.capture ?? [], contacts }
   }
 
   /** Run until time t (s). */
@@ -373,6 +551,12 @@ export class Simulation {
       }
       b2.applyTorqueImpulse(v3(scale(axis, impulse)), true)
       b1.applyTorqueImpulse(v3(scale(axis, -impulse)), true)
+      a.effort = impulse / dt
+      if (this.capture) {
+        const at = this.toWorld(a.b1, a.anchor1)
+        this.push(a.b2, a.p2, at, [0, 0, 0], scale(axis, a.effort), `${a.name} torque`)
+        this.push(a.b1, a.p1, at, [0, 0, 0], scale(axis, -a.effort), `${a.name} torque`)
+      }
       return
     }
 
@@ -401,6 +585,12 @@ export class Simulation {
       }
       b2.applyImpulseAtPoint(v3(scale(axis, impulse)), v3(p2), true)
       b1.applyImpulseAtPoint(v3(scale(axis, -impulse)), v3(p1), true)
+      a.effort = impulse / dt
+      if (this.capture) {
+        const label = a.kind === 'spring' ? `${a.name} spring force` : `${a.name} push`
+        this.push(a.b2, a.p2, p2, scale(axis, a.effort), [0, 0, 0], label)
+        this.push(a.b1, a.p1, p1, scale(axis, -a.effort), [0, 0, 0], label)
+      }
     }
   }
 
@@ -432,11 +622,14 @@ export class Simulation {
       const { rotation } = this.bodyPose(pc.body)
       const vec = load.space === 'local' ? rotate(rotation, rotate(pc.offsetRot, load.vector)) : load.vector
       const impulse = scale(vec, f * dt)
+      const point = this.toWorld(pc.body, add(pc.offsetPos, rotate(pc.offsetRot, load.point)))
+      const label = `${load.kind === 'torque' ? 'Torque' : 'Load'} on ${pc.name}`
       if (load.kind === 'torque') {
         body.applyTorqueImpulse(v3(impulse), true)
+        this.push(pc.body, pi, point, [0, 0, 0], scale(vec, f), label)
       } else {
-        const point = this.toWorld(pc.body, add(pc.offsetPos, rotate(pc.offsetRot, load.point)))
         body.applyImpulseAtPoint(v3(impulse), v3(point), true)
+        this.push(pc.body, pi, point, scale(vec, f), [0, 0, 0], label)
       }
     }
   }
@@ -446,7 +639,7 @@ export class Simulation {
     if (speed <= 0) return
     const len = Math.hypot(...direction) || 1
     const windV = scale(direction, speed / len)
-    for (const pc of this.pieces) {
+    for (const [pi, pc] of this.pieces.entries()) {
       const body = this.bodies[pc.body]
       if (body.isFixed()) continue
       const com = this.toWorld(pc.body, add(pc.offsetPos, rotate(pc.offsetRot, pc.comLocal)))
@@ -459,21 +652,22 @@ export class Simulation {
       const area = 4 * (hy * hz * Math.abs(d[0]) + hx * hz * Math.abs(d[1]) + hx * hy * Math.abs(d[2]))
       const force = scale(rel, 0.5 * airDensity * WIND_DRAG_COEFFICIENT * area * s)
       body.applyImpulseAtPoint(v3(scale(force, dt)), v3(com), true)
+      this.push(pc.body, pi, com, force, [0, 0, 0], 'Wind')
     }
   }
 
   /* ---------- recording for the timeline ---------- */
 
-  private record() {
+  private record(forces?: ForceRecord) {
     const poses = new Float32Array(this.bodies.length * 7)
     this.bodies.forEach((b, i) => {
       const t = b.translation()
       const r = b.rotation()
       poses.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7)
     })
-    const actuators = new Float32Array(this.actuators.length * 2)
-    this.actuators.forEach((a, i) => actuators.set([a.position, a.speed], i * 2))
-    this.frames.push({ t: this.t, poses, actuators })
+    const actuators = new Float32Array(this.actuators.length * 3)
+    this.actuators.forEach((a, i) => actuators.set([a.position, a.speed, a.effort], i * 3))
+    this.frames.push({ t: this.t, poses, actuators, forces })
     this.nextFrame = this.frames.length * this.frameInterval
   }
 

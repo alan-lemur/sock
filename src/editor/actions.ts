@@ -196,3 +196,13 @@ export function mirrorSelection(axis: Axis): { copied: number; skipped: number }
   store().select(newParts.map((p) => p.id))
   return { copied: newParts.length, skipped }
 }
+
+/** Set (or clear) the rated strength of a fixed connection, e.g. from a bolt or weld chart. */
+export function setConnectionRating(id: string, rating: { force: number; moment?: number } | undefined) {
+  store().edit(rating ? 'Rate connection' : 'Clear connection rating', (d) => {
+    const c = d.connections.find((x) => x.id === id)
+    if (!c) return
+    if (rating) c.rating = rating
+    else delete c.rating
+  })
+}

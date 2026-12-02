@@ -99,6 +99,18 @@ export function SceneInteraction() {
       return
     }
 
+    if (tool === 'measure') {
+      const p = hit.point.toArray() as Vec3
+      const prev = ui.measure
+      const next = prev.length === 1 ? [prev[0], p] : [p]
+      ui.set({ measure: next })
+      if (next.length === 2) {
+        const d = Math.hypot(next[1][0] - next[0][0], next[1][1] - next[0][1], next[1][2] - next[0][2])
+        log(`Measured ${(d * 1000).toFixed(2)} mm.`)
+      }
+      return
+    }
+
     if (tool === 'clamp') {
       if (!hit.partId) return
       const name = ds.design.parts.find((p) => p.id === hit.partId)?.name
