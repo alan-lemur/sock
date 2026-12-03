@@ -25,6 +25,10 @@ export const QUANTITIES = {
   stress: { si: 'Pa', units: { Pa: 1, kPa: 1e3, MPa: 1e6, GPa: 1e9, psi: 6894.757293, ksi: 6894757.293 }, display: 'MPa', decimals: 1 },
   acceleration: { si: 'm/s²', units: { 'm/s²': 1, 'm/s2': 1, g: 9.80665, 'ft/s²': 0.3048, 'ft/s2': 0.3048 }, display: 'm/s²', decimals: 2 },
   time: { si: 's', units: { s: 1, ms: 0.001, min: 60 }, display: 's', decimals: 2 },
+  voltage: { si: 'V', units: { V: 1, mV: 0.001 }, display: 'V', decimals: 2 },
+  current: { si: 'A', units: { A: 1, mA: 0.001 }, display: 'A', decimals: 2 },
+  charge: { si: 'C', units: { C: 1, Ah: 3600, mAh: 3.6 }, display: 'mAh', decimals: 0 },
+  resistance: { si: 'Ω', units: { 'Ω': 1, ohm: 1, 'mΩ': 0.001, mohm: 0.001, 'kΩ': 1000 }, display: 'mΩ', decimals: 0 },
   count: { si: '', units: { '': 1 }, display: '', decimals: 0 },
   ratio: { si: '', units: { '': 1 }, display: '', decimals: 2 },
 } as const

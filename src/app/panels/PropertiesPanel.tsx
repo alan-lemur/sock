@@ -16,6 +16,9 @@ import { renameDesign, renamePart, setMaterial, setPartParam, setPartTransform }
 import { useDesign } from '../../editor/designStore'
 import { NumberField } from '../../ui/NumberField'
 import { KeyField } from '../../ui/KeyField'
+import { isBoardKind } from '../../core/electronicsParts'
+import { terminalsOf } from '../../electronics/pins'
+import { showPanel } from '../workspaces'
 
 const usd = (v: number) => `$${v.toFixed(2)}`
 const endMerge = () => useDesign.getState().endMerge()
@@ -169,11 +172,21 @@ function SinglePart({ part }: { part: Part }) {
         </>
       )}
 
-      <div className="section-title">Size</div>
+      {size.length > 0 && <div className="section-title">Size</div>}
       {size.map((s) => (
         <ParamField key={s.key} part={part} spec={s} />
       ))}
       {problem && <div className="warning">{problem}</div>}
+
+      {terminalsOf(part.kind).length > 0 && (
+        <>
+          <div className="section-title">Electronics</div>
+          <div className="btn-row">
+            {isBoardKind(part.kind) && <button className="btn" onClick={() => showPanel('code')}>Edit program</button>}
+            <button className="btn" onClick={() => showPanel('wiring')}>Wiring</button>
+          </div>
+        </>
+      )}
 
       {spec.length > 0 && (
         <>
@@ -190,7 +203,7 @@ function SinglePart({ part }: { part: Part }) {
           {control.map((s) => (
             <ParamField key={s.key} part={part} spec={s} />
           ))}
-          <p className="note">Hold these while testing. The Controls panel has sliders too.</p>
+          <p className="note">Hold these while testing. The Controls panel has {part.kind === 'button' ? 'a button' : 'sliders'} too.</p>
         </>
       )}
 

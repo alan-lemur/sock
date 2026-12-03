@@ -13,7 +13,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Edges } from '@react-three/drei'
-import { advance, currentRun, currentSim } from '../app/testRunner'
+import { advance, currentElectronics, currentRun, currentSim } from '../app/testRunner'
 import { colorFor, NOT_CHECKED } from '../analysis/colormap'
 import { getMaterial } from '../core/materials'
 import { useUi } from '../app/store'
@@ -82,10 +82,21 @@ export function SimLayer() {
       }))
   }, [sim])
 
+  // LEDs glow with their pin's level.
+  const leds = useMemo(() => (sim ? sim.pieces.flatMap((pc, i) => (partById.get(pc.partId)?.kind === 'led' ? [{ i, partId: pc.partId }] : [])) : []), [sim, partById])
+
   useFrame((_, delta) => {
     advance(delta)
     const s = currentSim()
     if (!s) return
+    const elec = currentElectronics()
+    for (const { i, partId } of leds) {
+      const mat = (meshes.current[i] as THREE.Mesh | null)?.material as THREE.MeshStandardMaterial | undefined
+      if (!mat) continue
+      const level = elec?.leds.get(partId) ?? 0
+      mat.emissive.set(String(partById.get(partId)?.params.color ?? '#ff0000'))
+      mat.emissiveIntensity = level * 2.5
+    }
     const scrub = useUi.getState().scrubFrame
     const frame = scrub !== null ? s.frames[Math.min(scrub, s.frames.length - 1)] : null
     const bodyPose = (b: number): { position: Vec3; rotation: Quat } => {

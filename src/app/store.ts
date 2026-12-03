@@ -50,6 +50,8 @@ interface UiState {
   /** While dragging the move/rotate gizmo: the change so far, as a 4×4 matrix. */
   dragDelta: number[] | null
   paletteOpen: boolean
+  /** Draw electrical wires in the 3D view. */
+  showWires: boolean
 
   /* ---- Test mode ---- */
   mode: 'build' | 'test'
@@ -101,6 +103,7 @@ export const useUi = create<UiState>((set) => ({
   jointFirst: null,
   dragDelta: null,
   paletteOpen: false,
+  showWires: true,
 
   mode: 'build',
   activeTestId: null,

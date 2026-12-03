@@ -8,7 +8,7 @@ import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
 import { MOTION_STRIDE } from '../../sim/Simulation'
 import { useDesign } from '../../editor/designStore'
-import { currentRun, currentSim } from '../testRunner'
+import { currentElectronics, currentRun, currentSim } from '../testRunner'
 import { useUi } from '../store'
 
 interface Signal {
@@ -66,8 +66,11 @@ function useSignals(): Signal[] {
         list.push({ id: 'axial', label: `${part.name}: axial force (tension +)`, unit: 'N', get: () => ({ t: times(), y: frames.map((_, i) => run.results[i]?.parts.get(part.id)?.axial ?? null) }) })
       }
     }
+    currentElectronics()?.channels.forEach((c, ci) => {
+      list.push({ id: `elec-${ci}`, label: c.label, unit: c.unit, get: () => ({ t: times(), y: frames.map((f) => (f.extra ? f.extra[ci] : null)) }) })
+    })
     sim.actuators.forEach((a, ai) => {
-      const motor = a.kind === 'motor' || a.kind === 'hinge'
+      const motor = a.kind === 'motor' || a.kind === 'hinge' || a.kind === 'servo'
       list.push({
         id: `act-pos-${ai}`, label: `${a.name}: ${motor ? 'angle' : 'extension'}`, unit: motor ? '°' : 'mm',
         get: () => ({ t: times(), y: frames.map((f) => f.actuators[ai * 3] * (motor ? 180 / Math.PI : 1000)) }),
@@ -78,7 +81,7 @@ function useSignals(): Signal[] {
       })
       if (a.kind !== 'hinge')
         list.push({
-          id: `act-eff-${ai}`, label: `${a.name}: ${a.kind === 'motor' ? 'torque' : 'force'}`, unit: a.kind === 'motor' ? 'N·m' : 'N',
+          id: `act-eff-${ai}`, label: `${a.name}: ${motor ? 'torque' : 'force'}`, unit: motor ? 'N·m' : 'N',
           get: () => ({ t: times(), y: frames.map((f) => f.actuators[ai * 3 + 2]) }),
         })
     })

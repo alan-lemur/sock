@@ -11,12 +11,15 @@
   accurately; the Timeline shows the real-time factor.
 */
 import { Simulation } from '../sim/Simulation'
+import { ElectronicsSystem } from '../electronics/system'
+import { hasTerminals } from '../electronics/pins'
 import { AnalysisRun } from '../analysis/run'
 import { useDesign } from '../editor/designStore'
 import { activeTest } from '../editor/testActions'
 import { log, useUi } from './store'
 
 let sim: Simulation | null = null
+let electronics: ElectronicsSystem | null = null
 /** Structural analysis of the current (or last) test. Kept after Stop so Results can be read in Build mode. */
 let run: AnalysisRun | null = null
 let runTestName = ''
@@ -28,13 +31,15 @@ let lastUiUpdate = 0
 /** The current or most recent test's simulation (it is kept after Stop for results). */
 export const currentSim = () => sim
 export const currentRun = () => run
+/** The electronics of the current (or last) test, if the design has any. */
+export const currentElectronics = () => electronics
 export const currentRunTestName = () => runTestName
 
 const keyName = (k: string) => (k.length === 1 ? k.toLowerCase() : k)
 
 function onKeyDown(e: KeyboardEvent) {
   const target = e.target as HTMLElement
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+  if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   keysDown.add(keyName(e.key))
   if (e.key.startsWith('Arrow')) e.preventDefault() // don't scroll panels while driving
 }
@@ -58,7 +63,14 @@ export async function startTest() {
     sim?.dispose()
     sim = null
     run = null
+    electronics = null
     sim = await Simulation.create(design, test)
+    if (design.parts.some((p) => hasTerminals(p.kind))) {
+      electronics = new ElectronicsSystem(sim, design, log)
+      sim.controller = electronics
+      const boards = electronics.boards.length
+      if (boards) log(`${boards} board${boards > 1 ? 's' : ''} powered on. Program output appears in the Serial Monitor.`)
+    }
     run = new AnalysisRun(sim, design, test)
     runTestName = test.name
     run.errors.forEach((e) => log(`Structural analysis: ${e}`, 'warn'))
@@ -110,11 +122,22 @@ export function stepOnce() {
   publish(sim, performance.now(), true)
 }
 
-/** Each actuator's command: its slider, overridden by its keys while held. */
+/** Each actuator's command: its slider, overridden by its keys while held. Parts wired to a board are left to it. */
 function applyCommands(s: Simulation) {
   const controls = useUi.getState().controls
+  if (electronics) {
+    for (const p of useDesign.getState().design.parts) {
+      if (p.kind === 'button') {
+        const key = String(p.params.key ?? '')
+        electronics.inputs.set(p.id, (controls[p.id] ?? 0) > 0 || (key && keysDown.has(keyName(key))) ? 1 : 0)
+      }
+      if (p.kind === 'pot' && controls[p.id] !== undefined) electronics.inputs.set(p.id, controls[p.id])
+      if (p.kind === 'servo') electronics.inputs.set(p.id, controls[p.id] ?? 0)
+    }
+  }
   for (const a of s.actuators) {
     if (a.kind !== 'motor' && a.kind !== 'piston') continue
+    if (electronics?.drives(a.partId)) continue
     const fwd = String(a.part.params[a.kind === 'motor' ? 'keyForward' : 'keyExtend'] ?? '')
     const rev = String(a.part.params[a.kind === 'motor' ? 'keyReverse' : 'keyRetract'] ?? '')
     let cmd = controls[a.partId] ?? 0

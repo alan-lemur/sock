@@ -19,7 +19,8 @@
 import type { Part } from '../core/design'
 import { boxInertia, cylinderInertia, partInertia } from '../core/inertia'
 import type { Quat, Vec3 } from '../core/math'
-import type { Params } from '../core/parts'
+import { getPartDef, type Params } from '../core/parts'
+import { SERVO } from '../core/electronicsParts'
 
 const n = (p: Params, key: string) => Number(p[key])
 const ID: Quat = [0, 0, 0, 1]
@@ -42,7 +43,7 @@ export interface Piece {
   inertia: Vec3 // principal, along the part's axes
 }
 
-export type ActuatorKind = 'motor' | 'hinge' | 'piston' | 'spring'
+export type ActuatorKind = 'motor' | 'hinge' | 'piston' | 'spring' | 'servo'
 
 export interface ActuatorDef {
   partId: string
@@ -82,6 +83,8 @@ export function sideOf(part: Part, anchorLocal: Vec3): PieceRole {
       return y > 0.8 * n(p, 'retractedLength') + eps ? 'moving' : 'base'
     case 'spring':
       return y > n(p, 'freeLength') / 2 ? 'moving' : 'base'
+    case 'servo':
+      return y >= SERVO.body[1] - eps ? 'moving' : 'base'
     default:
       return 'whole'
   }
@@ -163,6 +166,25 @@ export function decompose(part: Part): { pieces: Piece[]; actuator?: ActuatorDef
     case 'gear': {
       const tip = (n(p, 'module') * (n(p, 'teeth') + 2)) / 2
       return { pieces: [piece(id, 'whole', [cyl(tip, n(p, 'faceWidth'), 0)], mass, comLocal, inertia)] }
+    }
+    case 'servo': {
+      const [bx, by, bz] = SERVO.body
+      const R = SERVO.hornDiameter / 2, t = SERVO.hornThickness, x = SERVO.shaftOffset
+      const mb = mass * 0.9, mh = mass * 0.1
+      const horn = cyl(R, t, by)
+      horn.position = [x, by + t / 2, 0]
+      return {
+        pieces: [
+          piece(id, 'base', [box([bx / 2, by / 2, bz / 2], [0, by / 2, 0])], mb, [0, by / 2, 0], boxInertia(mb, bx, by, bz)),
+          piece(id, 'moving', [horn], mh, [x, by + t / 2, 0], cylinderInertia(mh, R, t)),
+        ],
+        actuator: { partId: id, kind: 'servo', anchor: [x, by, 0], axis: [0, 1, 0], limits: [-n(p, 'range') / 2, n(p, 'range') / 2] },
+      }
+    }
+    default: {
+      // Electronics modules: one box of their outline.
+      const [sx, sy, sz] = getPartDef(part.kind).box!(p)
+      return { pieces: [piece(id, 'whole', [box([sx / 2, sy / 2, sz / 2], [0, sy / 2, 0])], mass, comLocal, inertia)] }
     }
   }
 }

@@ -26,8 +26,9 @@ npm test         # run the automated tests
 | `src/analysis/` | Structural results of a test: joint/contact forces from equilibrium, frame model per assembly, stresses, failures, report. |
 | `src/solver/` | The structural solver: 3D frame analysis by the direct stiffness method, plus the plug-in interface for future solvers. No React. |
 | `src/sim/` | The physics simulation (Rapier): turns a design + test setup into bodies, joints, motors and loads. No React. |
+| `src/electronics/` | Boards, wiring and code: the sandboxed program interpreter, the Arduino functions, circuit checks, and the electrical model (batteries, motor drivers, servos, sensors). No React. |
 | `src/editor/` | The design being edited: undo/redo store, editing actions, save/open/autosave |
-| `src/app/panels/` | Properties, Parts Library, Materials, Layers, Console |
+| `src/app/panels/` | Properties, Parts Library, Materials, Layers, Console, Wiring, Code (typed and Blocks), Serial Monitor, Controls |
 
 ## Milestones
 
@@ -36,9 +37,9 @@ npm test         # run the automated tests
 - [x] 2. Test mode: physics, joints, motors, loads, clamps
 - [x] 3. Results: stress coloring, failures, graphs, safety factor report
 - [x] 4. Structural frame solver, validated against textbook answers (built before 3)
-- [ ] 5. Logic blocks and JavaScript
+- [x] 5. Electronics and code: Arduino boards, wiring, Arduino-style code or Blocks, Serial Monitor, batteries, motor drivers, servos, sensors
 - [ ] 6. Import/export and units toggle
-- [ ] 7. Desktop app (Tauri)
+- [ ] 7. Web release: GitHub Pages, works offline, example projects
 
 ## Accuracy notes (Milestone 1)
 
@@ -76,6 +77,22 @@ Motion of jointed mechanisms is labeled *estimate (validated)*. Impacts and wind
 - An unsupported structure is reported as a mechanism
 
 `src/core/sections.test.ts` checks section properties against EN 10365 / EN 10219 steel tables (IPE 100, SHS 40×40×3, CHS 48.3×3.2) within 1–3%.
+
+## Electronics validation (Milestone 5)
+
+`src/electronics/*.test.ts`:
+
+| Check | Expected | Measured |
+|---|---|---|
+| Blink timing (`delay(500)`) | LED toggles every 0.500 s | exact (board clock runs in step with physics) |
+| PWM motor speed (`analogWrite(128)`) | ω = 128/255 · ω₀ | within 1% |
+| Battery sag under load | V = V_oc − I·R | matches I·R |
+| Ultrasonic distance | echo = 2d / 343 m/s | within 1 mm |
+| Servo travel 90° → 45° | ≥ 45°/speed, settles within 3° | 0.12 s, settles |
+| Brown-out | board resets below 4.0 V, restarts at 4.3 V | resets and restarts |
+| IMU at rest / tilted | 1 g on Z, tilt angle | within datasheet noise |
+
+Programs are written in JavaScript syntax with the Arduino functions (`pinMode`, `digitalWrite`, `delay`, `Serial`, `Servo`, ...). They run in a sandbox: no access to the page, the network or files. Each statement costs about 1 µs of board time, so loops without `delay` still advance the clock.
 
 ## Results (Milestone 3)
 

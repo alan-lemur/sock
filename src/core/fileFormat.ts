@@ -20,9 +20,9 @@ import { newTestCase } from './testSetup'
 import { getPartDef, isPartKind } from './parts'
 
 export const FILE_FORMAT = 'sock-design'
-export const FILE_VERSION = 2
+export const FILE_VERSION = 3
 export const FILE_EXTENSION = '.sock'
-export const APP_VERSION = '0.3.0'
+export const APP_VERSION = '0.4.0'
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()])
 const quat = z.tuple([z.number(), z.number(), z.number(), z.number()])
@@ -46,6 +46,9 @@ const connectionSchema = z.object({
   axis: vec3,
   rating: z.object({ force: z.number().positive(), moment: z.number().positive().optional() }).optional(),
 })
+
+const wireEnd = z.object({ partId: z.string(), pin: z.string() })
+const wireSchema = z.object({ id: z.string().min(1), a: wireEnd, b: wireEnd })
 
 const loadSchema = z.object({
   id: z.string().min(1),
@@ -86,6 +89,7 @@ const designSchema = z.object({
   }),
   parts: z.array(partSchema),
   connections: z.array(connectionSchema),
+  wires: z.array(wireSchema),
   tests: z.array(testSchema).min(1),
 })
 
@@ -117,6 +121,11 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   if (file.version === 1 && file.design) {
     file.design.tests = [newTestCase()]
     file.version = 2
+  }
+  // v2 → v3: electrical wiring was added.
+  if (file.version === 2 && file.design) {
+    file.design.wires = []
+    file.version = 3
   }
   return file
 }
@@ -171,6 +180,9 @@ export function parseDesign(text: string): ParseResult {
       return { ok: false, error: `The file is damaged: a ${c.type} connection points to a part that doesn't exist.` }
     }
   }
+  const before = design.wires.length
+  design.wires = design.wires.filter((w) => ids.has(w.a.partId) && ids.has(w.b.partId))
+  if (design.wires.length < before) warnings.push(`Removed ${before - design.wires.length} wire(s) that pointed to missing parts.`)
   // Test setups may point at parts that were deleted: drop those quietly.
   for (const t of design.tests) {
     t.clamps = t.clamps.filter((id) => ids.has(id))

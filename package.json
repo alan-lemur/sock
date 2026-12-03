@@ -12,9 +12,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "acorn": "^8.19.0",
+    "blockly": "^13.5.0",
+    "codemirror": "^6.0.2",
     "dockview-react": "^8.11.0",
     "immer": "^11.2.14",
     "lucide-react": "^1.86.0",

@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Params, PartKind } from '../core/parts'
 import { sectionOutline } from '../core/sections'
+import { FIXED_SIZES, SERVO } from '../core/electronicsParts'
 
 const n = (p: Params, key: string) => Number(p[key])
 
@@ -88,6 +89,79 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return mergeGeometries(flat) ?? flat[0]
 }
 
+const boxAt = (sx: number, sy: number, sz: number, x: number, y0: number, z: number) =>
+  new THREE.BoxGeometry(sx, sy, sz).translate(x, y0 + sy / 2, z)
+
+/** Simplified shapes of electronics modules (recognizable, not exact). */
+function electronics(kind: PartKind, p: Params): THREE.BufferGeometry {
+  const mm = 0.001
+  const [X, Y, Z] = FIXED_SIZES[kind] ?? [n(p, 'length'), n(p, 'height'), n(p, 'width')]
+  const pcb = 1.6 * mm
+  switch (kind) {
+    case 'arduinoUno':
+    case 'arduinoNano': {
+      const nano = kind === 'arduinoNano'
+      return merge([
+        boxAt(X, pcb, Z, 0, 0, 0),
+        // USB connector, chip, and the two header strips along the long edges.
+        boxAt(nano ? 9 * mm : 16 * mm, nano ? 4 * mm : 11 * mm, nano ? 8 * mm : 12 * mm, -X / 2 + (nano ? 4 : 6) * mm, pcb, nano ? 0 : -Z / 2 + 14 * mm),
+        boxAt(nano ? 7 * mm : 35 * mm, nano ? 1.2 * mm : 4 * mm, nano ? 7 * mm : 8 * mm, nano ? 0 : 8 * mm, pcb, nano ? 0 : 6 * mm),
+        boxAt(X * 0.75, Y - pcb, 2.5 * mm, X * 0.08, pcb, Z / 2 - 2 * mm),
+        boxAt(X * 0.75, Y - pcb, 2.5 * mm, X * 0.08, pcb, -Z / 2 + 2 * mm),
+      ])
+    }
+    case 'driver':
+      return merge([
+        boxAt(X, pcb, Z, 0, 0, 0),
+        boxAt(23 * mm, Y - pcb, 16 * mm, 0, pcb, -Z / 2 + 10 * mm), // heatsink
+        boxAt(8 * mm, 10 * mm, 30 * mm, -X / 2 + 5 * mm, pcb, 0), // screw terminals
+        boxAt(8 * mm, 10 * mm, 30 * mm, X / 2 - 5 * mm, pcb, 0),
+      ])
+    case 'battery':
+      return new THREE.BoxGeometry(X, Y, Z).translate(0, Y / 2, 0)
+    case 'led':
+      return merge([
+        cylinderUp(2.5 * mm, 6 * mm, 0, 20),
+        new THREE.SphereGeometry(2.5 * mm, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 6 * mm, 0),
+        cylinderUp(2.9 * mm, 1 * mm, 0, 20),
+      ])
+    case 'button':
+      return merge([boxAt(X, 3.5 * mm, Z, 0, 0, 0), cylinderUp(3 * mm, Y - 3.5 * mm, 3.5 * mm, 20)])
+    case 'pot':
+      return merge([boxAt(X, 7 * mm, Z, 0, 0, 0), cylinderUp(3.5 * mm, 5 * mm, 7 * mm, 20), cylinderUp(3 * mm, 10 * mm, 12 * mm, 20)])
+    case 'limitSwitch': {
+      const lever = new THREE.BoxGeometry(X * 0.9, 0.6 * mm, 4 * mm).rotateZ(-0.12).translate(0, Y - 1.5 * mm, 0)
+      return merge([boxAt(X, Y - 3 * mm, Z, 0, 0, 0), lever])
+    }
+    case 'ultrasonic':
+      return merge([
+        boxAt(X, pcb, Z, 0, 0, 0),
+        cylinderUp(8 * mm, Y - pcb, pcb, 24).translate(-13 * mm, 0, 0),
+        cylinderUp(8 * mm, Y - pcb, pcb, 24).translate(13 * mm, 0, 0),
+      ])
+    case 'imu':
+      return merge([boxAt(X, pcb, Z, 0, 0, 0), boxAt(4 * mm, Y - pcb, 4 * mm, 0, pcb, 0)])
+    default:
+      return new THREE.BoxGeometry(X, Y, Z).translate(0, Y / 2, 0)
+  }
+}
+
+function servoPiece(role: 'base' | 'moving'): THREE.BufferGeometry {
+  const [bx, by, bz] = SERVO.body
+  if (role === 'base') {
+    return merge([
+      boxAt(bx, by, bz, 0, 0, 0),
+      boxAt(bx + 14 * 0.001, 2.5 * 0.001, bz, 0, by * 0.72, 0), // mounting tabs
+      cylinderUp(6 * 0.001, 0.0001, by, 20).translate(SERVO.shaftOffset, 0, 0),
+    ])
+  }
+  const R = SERVO.hornDiameter / 2
+  return merge([
+    cylinderUp(4 * 0.001, SERVO.hornThickness, by, 16).translate(SERVO.shaftOffset, 0, 0),
+    boxAt(R * 2.6, SERVO.hornThickness * 0.6, 6 * 0.001, SERVO.shaftOffset, by + SERVO.hornThickness * 0.4, 0),
+  ])
+}
+
 function build(kind: PartKind, p: Params): THREE.BufferGeometry {
   switch (kind) {
     case 'beam':
@@ -130,6 +204,10 @@ function build(kind: PartKind, p: Params): THREE.BufferGeometry {
       const tube = new THREE.TubeGeometry(helix, coils * 32, wire, 8, false).translate(0, wire, 0)
       return merge([tube, cylinderUp(R + wire, wire, 0, 24), cylinderUp(R + wire, wire, L - wire, 24)])
     }
+    case 'servo':
+      return merge([servoPiece('base'), servoPiece('moving')])
+    default:
+      return electronics(kind, p)
   }
 }
 
@@ -181,6 +259,8 @@ function buildPiece(kind: PartKind, p: Params, role: 'base' | 'moving'): THREE.B
       const L = n(p, 'freeLength'), R = n(p, 'coilDiameter') / 2, wire = n(p, 'wireDiameter') / 2
       return role === 'base' ? cylinderUp(R + wire, wire, 0, 24) : cylinderUp(R + wire, wire, L - wire, 24)
     }
+    case 'servo':
+      return servoPiece(role)
     default:
       return build(kind, p)
   }

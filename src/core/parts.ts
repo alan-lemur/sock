@@ -20,8 +20,12 @@
 */
 import type { Quantity } from './units'
 
-export type PartKind = 'beam' | 'plate' | 'block' | 'motor' | 'wheel' | 'gear' | 'hinge' | 'piston' | 'spring'
-export type PartCategory = 'Structure' | 'Power' | 'Motion'
+import { ELECTRONICS_DEFS } from './electronicsParts'
+
+export type PartKind =
+  | 'beam' | 'plate' | 'block' | 'motor' | 'wheel' | 'gear' | 'hinge' | 'piston' | 'spring'
+  | 'arduinoUno' | 'arduinoNano' | 'driver' | 'battery' | 'servo' | 'led' | 'button' | 'pot' | 'limitSwitch' | 'ultrasonic' | 'imu'
+export type PartCategory = 'Structure' | 'Power' | 'Motion' | 'Electronics'
 export type ParamValue = number | string
 export type Params = Record<string, ParamValue>
 
@@ -57,6 +61,8 @@ export interface PartDef {
   validate?: (p: Params) => string | null
   /** Shown next to the mass so users know what is simplified. */
   massNote?: string
+  /** Outline size X × Y × Z (m) for box-like parts; used for inertia and collision. */
+  box?: (p: Params) => [number, number, number]
 }
 
 const n = (p: Params, key: string) => Number(p[key])
@@ -203,11 +209,13 @@ export const PART_DEFS: PartDef[] = [
       { key: 'shaftLength', label: 'Shaft length', quantity: 'length', group: 'Size', min: mm(0.5) },
       { key: 'stallTorque', label: 'Stall torque', quantity: 'torque', group: 'Spec', min: 0, hint: 'From the datasheet' },
       { key: 'noLoadSpeed', label: 'No-load speed', quantity: 'angularSpeed', group: 'Spec', min: 0 },
+      { key: 'ratedVoltage', label: 'Rated voltage', quantity: 'voltage', group: 'Spec', min: 0, hint: 'The voltage the stall torque and no-load speed were measured at' },
+      { key: 'stallCurrent', label: 'Stall current', quantity: 'current', group: 'Spec', min: 0 },
       { key: 'mass', label: 'Mass', quantity: 'mass', group: 'Spec', min: 0 },
       { key: 'keyForward', label: 'Forward key', quantity: 'count', group: 'Control', input: 'key' },
       { key: 'keyReverse', label: 'Reverse key', quantity: 'count', group: 'Control', input: 'key' },
     ],
-    defaults: { bodyDiameter: mm(42), bodyLength: mm(60), shaftDiameter: mm(6), shaftLength: mm(20), stallTorque: 1.2, noLoadSpeed: rpm(200), mass: 0.45, keyForward: 'ArrowUp', keyReverse: 'ArrowDown' },
+    defaults: { bodyDiameter: mm(42), bodyLength: mm(60), shaftDiameter: mm(6), shaftLength: mm(20), stallTorque: 1.2, noLoadSpeed: rpm(200), ratedVoltage: 12, stallCurrent: 5.5, mass: 0.45, keyForward: 'ArrowUp', keyReverse: 'ArrowDown' },
     volume: () => 0,
     height: (p) => n(p, 'bodyLength') + n(p, 'shaftLength'),
   },
@@ -306,6 +314,7 @@ export const PART_DEFS: PartDef[] = [
     volume: () => 0,
     height: (p) => n(p, 'freeLength'),
   },
+  ...ELECTRONICS_DEFS,
 ]
 
 const defsByKind = new Map(PART_DEFS.map((d) => [d.kind, d]))

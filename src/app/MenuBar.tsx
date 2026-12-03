@@ -13,11 +13,11 @@ import { PANELS, WORKSPACES } from './workspaces'
 const MENUS: Record<string, string[]> = {
   File: ['file.new', 'file.open', '-', 'file.save', 'file.saveAs', '-', '!Import STL / STEP (Milestone 6)', '!Export (Milestone 6)'],
   Edit: ['edit.undo', 'edit.redo', '-', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', '-', 'edit.selectAll', '-', 'edit.mirrorX', 'edit.mirrorY', 'edit.mirrorZ'],
-  View: ['view.projection', 'view.theme'],
-  Insert: ['beam', 'plate', 'block', '-', 'motor', 'wheel', 'gear', '-', 'hinge', 'piston', 'spring']
+  View: ['view.projection', 'view.theme', '-', 'view.wires'],
+  Insert: ['beam', 'plate', 'block', '-', 'motor', 'wheel', 'gear', '-', 'hinge', 'piston', 'spring', 'servo', '-', 'arduinoUno', 'arduinoNano', 'driver', 'battery', '-', 'led', 'button', 'pot', 'limitSwitch', 'ultrasonic', 'imu']
     .map((k) => (k === '-' ? k : `insert.${k}`))
     .filter((id) => id === '-' || PART_DEFS.some((d) => `insert.${d.kind}` === id)),
-  Simulate: ['sim.run', 'sim.step', 'sim.restart', 'sim.stop', '-', 'panel.testSetup', 'panel.controls', 'panel.timeline'],
+  Simulate: ['sim.run', 'sim.step', 'sim.restart', 'sim.stop', '-', 'panel.testSetup', 'panel.controls', 'panel.timeline', '-', 'panel.wiring', 'panel.code', 'panel.serial'],
   Analyze: ['panel.results', 'panel.graphs', '-', 'workspace.analyze'],
   Window: [...WORKSPACES.map((w) => `workspace.${w.id}`), 'workspace.save', '-', ...PANELS.filter((p) => p.id !== 'viewport').map((p) => `panel.${p.id}`)],
   Help: ['view.palette'],

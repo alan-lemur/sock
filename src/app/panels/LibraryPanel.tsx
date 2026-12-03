@@ -9,7 +9,7 @@ import { useDesign } from '../../editor/designStore'
 import { useUi } from '../store'
 import { PART_ICONS } from './partIcons'
 
-const CATEGORIES: PartCategory[] = ['Structure', 'Power', 'Motion']
+const CATEGORIES: PartCategory[] = ['Structure', 'Power', 'Motion', 'Electronics']
 
 export function LibraryPanel() {
   const placeKind = useUi((s) => s.placeKind)

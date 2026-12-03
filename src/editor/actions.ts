@@ -3,7 +3,7 @@
   part. Each one is a single undo step. They are plain functions so menus,
   shortcuts, the command palette and tests can all call them.
 */
-import { newId, type Connection, type Part } from '../core/design'
+import { newId, type Connection, type Part, type Wire, type WireEnd } from '../core/design'
 import { mirrorPose, mat3MulVec, reflection, type Axis, type Quat, type Vec3 } from '../core/math'
 import { getPartDef, type ParamValue } from '../core/parts'
 import { useDesign } from './designStore'
@@ -36,6 +36,7 @@ export function deleteSelection() {
   store().edit(`Delete ${ids.size} part${ids.size > 1 ? 's' : ''}`, (d) => {
     d.parts = d.parts.filter((p) => !ids.has(p.id))
     d.connections = d.connections.filter((c) => !ids.has(c.a) && !ids.has(c.b))
+    d.wires = d.wires.filter((w) => !ids.has(w.a.partId) && !ids.has(w.b.partId))
     // Test setups can't point at parts that no longer exist.
     for (const t of d.tests) {
       t.clamps = t.clamps.filter((id) => !ids.has(id))
@@ -98,7 +99,7 @@ export function renameDesign(name: string) {
 
 /* ---------------- Copy / paste / duplicate ---------------- */
 
-let clipboard: { parts: Part[]; connections: Connection[] } | null = null
+let clipboard: { parts: Part[]; connections: Connection[]; wires: Wire[] } | null = null
 
 export function copySelection(): number {
   const { design, selection } = store()
@@ -107,6 +108,7 @@ export function copySelection(): number {
   clipboard = {
     parts: structuredClone(design.parts.filter((p) => ids.has(p.id))),
     connections: structuredClone(design.connections.filter((c) => ids.has(c.a) && ids.has(c.b))),
+    wires: structuredClone(design.wires.filter((w) => ids.has(w.a.partId) && ids.has(w.b.partId))),
   }
   return ids.size
 }
@@ -116,7 +118,7 @@ export const hasClipboard = () => clipboard !== null
 /** Paste copies offset 50 mm along X, keeping joints between copied parts. */
 export function paste(offset: Vec3 = [0.05, 0, 0]): number {
   if (!clipboard) return 0
-  const { parts, connections } = clipboard
+  const { parts, connections, wires } = clipboard
   const idMap = new Map(parts.map((p) => [p.id, newId()]))
   const names = new Set(store().design.parts.map((p) => p.name))
   const uniqueName = (name: string) => {
@@ -138,9 +140,15 @@ export function paste(offset: Vec3 = [0.05, 0, 0]): number {
     b: idMap.get(c.b)!,
     anchor: [c.anchor[0] + offset[0], c.anchor[1] + offset[1], c.anchor[2] + offset[2]],
   }))
+  const newWires: Wire[] = wires.map((w) => ({
+    id: newId(),
+    a: { partId: idMap.get(w.a.partId)!, pin: w.a.pin },
+    b: { partId: idMap.get(w.b.partId)!, pin: w.b.pin },
+  }))
   store().edit(`Paste ${newParts.length} part${newParts.length > 1 ? 's' : ''}`, (d) => {
     d.parts.push(...newParts)
     d.connections.push(...newConnections)
+    d.wires.push(...newWires)
   })
   store().select(newParts.map((p) => p.id))
   return newParts.length
@@ -189,9 +197,13 @@ export function mirrorSelection(axis: Axis): { copied: number; skipped: number }
       axis: mat3MulVec(M, c.axis),
     }))
 
+  const newWires: Wire[] = design.wires
+    .filter((w) => idMap.has(w.a.partId) && idMap.has(w.b.partId) && (idMap.get(w.a.partId) !== w.a.partId || idMap.get(w.b.partId) !== w.b.partId))
+    .map((w) => ({ id: newId(), a: { partId: idMap.get(w.a.partId)!, pin: w.a.pin }, b: { partId: idMap.get(w.b.partId)!, pin: w.b.pin } }))
   store().edit(`Mirror across ${AXIS_NAMES[axis]}`, (d) => {
     d.parts.push(...newParts)
     d.connections.push(...newConnections)
+    d.wires.push(...newWires)
   })
   store().select(newParts.map((p) => p.id))
   return { copied: newParts.length, skipped }
@@ -205,4 +217,29 @@ export function setConnectionRating(id: string, rating: { force: number; moment?
     if (rating) c.rating = rating
     else delete c.rating
   })
+}
+
+/* ---------------- Wiring ---------------- */
+
+const sameEnd = (x: WireEnd, y: WireEnd) => x.partId === y.partId && x.pin === y.pin
+
+/**
+ * Connect a component terminal to a target (a board pin, battery, motor...).
+ * A component terminal holds one wire, so this replaces any wire already on it.
+ * Pass target = null to disconnect the terminal.
+ */
+export function setWire(terminal: WireEnd, target: WireEnd | null, label?: string) {
+  store().edit(label ?? (target ? 'Connect wire' : 'Disconnect wire'), (d) => {
+    d.wires = d.wires.filter((w) => !sameEnd(w.a, terminal) && !sameEnd(w.b, terminal))
+    if (target) d.wires.push({ id: newId(), a: { ...terminal }, b: { ...target } })
+  })
+}
+
+/** Change one board's program (code or blocks). Typing merges into one undo step per burst. */
+export function setProgram(boardId: string, changes: { code?: string; blocks?: string; codeMode?: 'code' | 'blocks' }, mergeKey?: string) {
+  store().edit('Edit program', (d) => {
+    const part = d.parts.find((p) => p.id === boardId)
+    if (!part) return
+    for (const [k, v] of Object.entries(changes)) if (v !== undefined) part.params[k] = v
+  }, { mergeKey })
 }

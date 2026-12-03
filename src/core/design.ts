@@ -42,6 +42,19 @@ export interface Connection {
   rating?: { force: number; moment?: number }
 }
 
+/** One end of a wire: a pin on a board, or a terminal on a component (see electronics/pins.ts). */
+export interface WireEnd {
+  partId: string
+  pin: string
+}
+
+/** An electrical connection between two pins. Ground is assumed to be shared by everything. */
+export interface Wire {
+  id: string
+  a: WireEnd
+  b: WireEnd
+}
+
 export interface DesignMeta {
   name: string
   description: string
@@ -57,6 +70,8 @@ export interface Design {
   meta: DesignMeta
   parts: Part[]
   connections: Connection[]
+  /** Electrical wiring between boards and components. */
+  wires: Wire[]
   /** Saved test setups (environment, clamps, loads). Always at least one. */
   tests: TestCase[]
 }
@@ -68,6 +83,7 @@ export function newDesign(name = 'Untitled design'): Design {
     meta: { name, description: '', author: null, createdAt: now, modifiedAt: now },
     parts: [],
     connections: [],
+    wires: [],
     tests: [newTestCase()],
   }
 }

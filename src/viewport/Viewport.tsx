@@ -28,6 +28,7 @@ import { TestMarkers } from './TestMarkers'
 import { TransformGizmo } from './TransformGizmo'
 import { ColorModeSwitch, ResultsLegend } from './ResultsLegend'
 import { MeasureOverlay } from './Measure'
+import { WiresLayer } from './WiresLayer'
 
 const CAMERA_START: [number, number, number] = [0.45, 0.35, 0.55]
 
@@ -94,6 +95,7 @@ export function Viewport() {
             <TestMarkers />
             <MeasureOverlay />
             <TransformGizmo />
+            <WiresLayer />
           </>
         ) : (
           <SimLayer />

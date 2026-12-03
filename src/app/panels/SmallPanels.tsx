@@ -1,4 +1,4 @@
-/* The console, plus placeholder panels for features in later milestones. */
+/* The console: messages, warnings and errors from SOCK. */
 import { useEffect, useRef } from 'react'
 import { useUi } from '../store'
 
@@ -20,14 +20,3 @@ export function ConsolePanel() {
     </div>
   )
 }
-
-const placeholder = (text: string) =>
-  function Placeholder() {
-    return (
-      <div className="panel">
-        <p className="placeholder">{text}</p>
-      </div>
-    )
-  }
-
-export const LogicPanel = placeholder('Logic blocks arrive in Milestone 5.')

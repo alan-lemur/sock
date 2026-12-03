@@ -433,3 +433,209 @@ td.bad,
 .graph-box .u-over {
   cursor: crosshair;
 }
+
+/* ---------- Electronics: wiring, code, serial ---------- */
+
+.check-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 2px 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.check-line svg {
+  flex: none;
+  margin-top: 2px;
+}
+.check-line.warn {
+  color: #d6a542;
+}
+.wiring-part {
+  margin-bottom: 6px;
+}
+.pin-table {
+  margin: 2px 0 8px;
+}
+
+.code-panel,
+.serial-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-ui);
+}
+.code-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  flex: none;
+}
+.code-bar .select {
+  width: auto;
+  max-width: 180px;
+}
+.code-bar .grow {
+  flex: 1;
+}
+.code-board {
+  font-weight: 600;
+}
+.code-status {
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+.code-status.running {
+  color: #5cb85c;
+}
+.code-status.error {
+  color: #e0605c;
+}
+.code-status.off {
+  color: #d6a542;
+}
+.code-confirm {
+  margin: 6px 8px;
+}
+.code-confirm .btn-row {
+  margin-top: 6px;
+}
+.code-problem {
+  flex: none;
+  padding: 3px 8px;
+  border-left: 2px solid #e0605c;
+  background: rgba(224, 96, 92, 0.1);
+  color: #e0605c;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.code-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.code-body.split {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(90px, 32%);
+}
+.code-editor,
+.blocks-editor {
+  height: 100%;
+  min-height: 0;
+}
+.code-generated {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.code-generated .code-editor {
+  flex: 1;
+}
+.code-generated-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  background: var(--bg-panel-2);
+}
+.code-generated-title .btn {
+  height: 18px;
+  padding: 0 6px;
+  font-size: var(--fs-small);
+}
+.code-note {
+  flex: none;
+  margin: 0;
+  padding: 3px 8px;
+  border-top: 1px solid var(--border);
+}
+.blocks-editor .blocklyToolboxDiv,
+.blocks-editor .blocklyToolbox {
+  border-right: 1px solid var(--border);
+}
+
+.serial-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px;
+  background: var(--bg-input);
+}
+.serial-input {
+  flex: none;
+  margin: 4px 8px 6px;
+  width: auto;
+  font-family: var(--font-mono);
+}
+
+/* Controls: board pins, inputs, battery */
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+  margin: 4px 0;
+}
+.pin-cell {
+  padding: 1px 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 2px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  background: var(--bg-input);
+}
+.pin-cell.out {
+  color: var(--text-dim);
+}
+.pin-cell.on {
+  color: #fff;
+  background: #2f8f4e;
+  border-color: #2f8f4e;
+}
+.pin-cell.pwm {
+  color: #fff;
+  border-color: #2f8f4e;
+}
+.press-btn {
+  height: 22px;
+  padding: 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 2px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  user-select: none;
+}
+.press-btn.is-down {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.meter {
+  position: relative;
+  height: 6px;
+  margin: 3px 0;
+  border-radius: 3px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+.meter > div {
+  height: 100%;
+  background: #5cb85c;
+}
+.meter.low > div {
+  background: #d6a542;
+}
+.meter.empty > div {
+  background: #e0605c;
+}

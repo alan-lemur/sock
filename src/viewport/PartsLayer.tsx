@@ -21,9 +21,20 @@ const DATASHEET_COLORS: Record<string, string> = {
   hinge: '#6b6f75',
   piston: '#b8bcc2',
   spring: '#9aa0a6',
+  arduinoUno: '#1d6fa5',
+  arduinoNano: '#1d6fa5',
+  driver: '#b8322a',
+  battery: '#30343b',
+  servo: '#2a2c30',
+  button: '#3a3d42',
+  pot: '#2f6db0',
+  limitSwitch: '#2b2b2b',
+  ultrasonic: '#2a6bb5',
+  imu: '#4a3fa0',
 }
 
-export function partColor(part: Pick<Part, 'kind' | 'materialId'>) {
+export function partColor(part: Pick<Part, 'kind' | 'materialId'> & { params?: Part['params'] }) {
+  if (part.kind === 'led' && part.params) return String(part.params.color)
   return part.materialId ? getMaterial(part.materialId).color : (DATASHEET_COLORS[part.kind] ?? '#888')
 }
 

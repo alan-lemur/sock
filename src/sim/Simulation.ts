@@ -62,8 +62,14 @@ export interface SimActuator {
   anchor2: Vec3 // in body 2's frame
   axis: Vec3 // in body 1's frame
   part: Part
-  /** -1…1 from the Controls panel or keys. */
+  /** Motors: applied voltage ÷ rated voltage (−1…1 from the Controls panel or keys; a motor driver may go beyond). */
   command: number
+  /** Motors: no torque at all (the driver's outputs are off). Otherwise command 0 brakes. */
+  coast: boolean
+  /** Servos: the angle it is told to hold (rad from its starting position), or null = no signal (limp). */
+  target: number | null
+  /** Servos: supply voltage ÷ rated voltage (torque and speed scale with it). */
+  supply: number
   hold: number | null
   /** Live readouts: angle (rad) or extension (m), and its rate. */
   position: number
@@ -124,6 +130,17 @@ export interface ContactRecord {
 
 export const MOTION_STRIDE = 19
 
+/** Something that runs alongside the physics every step (the electronics). */
+export interface StepController {
+  beforeStep(dt: number): void
+  afterStep(dt: number): void
+  /** Extra numbers to record with each frame (battery voltage...). */
+  record?(): Float32Array
+}
+
+/** How sharply a servo pushes toward its target: full torque beyond this error (rad). */
+const SERVO_BAND = (3 * Math.PI) / 180
+
 export interface ForceRecord {
   /** MOTION_STRIDE per body: center of mass (world), linear acc., angular acc., angular velocity,
       world inertia tensor (xx, xy, xz, yy, yz, zz), mass. */
@@ -143,6 +160,8 @@ export interface Frame {
   poses: Float32Array // 7 numbers per body: x y z qx qy qz qw
   actuators: Float32Array // 3 numbers per actuator: position, speed, effort
   forces?: ForceRecord
+  /** Electronics readings (see ElectronicsSystem.channels). */
+  extra?: Float32Array
 }
 
 export class Simulation {
@@ -162,6 +181,8 @@ export class Simulation {
   private colliders: { collider: RAPIER.Collider; body: number; piece: number }[] = []
   private capture: Wrench[] | null = null
   t = 0
+  /** The electronics, if the design has any. */
+  controller: StepController | null = null
   private nextFrame = 0
   private readonly test: TestCase
   private readonly frameInterval = 1 / 60
@@ -313,8 +334,8 @@ export class Simulation {
       const axisW = rotate(part.rotation, def.axis)
       const p1 = simPieceOf.get(index.get(`${part.id}:base`)!)!
       const p2 = simPieceOf.get(index.get(`${part.id}:moving`)!)!
-      const { a1, a2 } = makeJoint(def.kind === 'motor' || def.kind === 'hinge' ? 'revolute' : 'prismatic', b1, b2, anchorW, axisW, def.limits, { name: part.name, p1, p2, partId: part.id })
-      this.actuators.push({ partId: part.id, name: part.name, kind: def.kind, b1, b2, anchor1: a1, anchor2: a2, axis: axisW, part, command: 0, hold: null, position: 0, speed: 0, effort: 0, p1, p2 })
+      const { a1, a2 } = makeJoint(def.kind === 'motor' || def.kind === 'hinge' || def.kind === 'servo' ? 'revolute' : 'prismatic', b1, b2, anchorW, axisW, def.limits, { name: part.name, p1, p2, partId: part.id })
+      this.actuators.push({ partId: part.id, name: part.name, kind: def.kind, b1, b2, anchor1: a1, anchor2: a2, axis: axisW, part, command: 0, coast: false, target: null, supply: 1, hold: null, position: 0, speed: 0, effort: 0, p1, p2 })
     }
 
     for (const c of design.connections) {
@@ -376,7 +397,8 @@ export class Simulation {
         // Spin-up time constant τ = I·ω₀/T_stall. Fewer than ~20 steps per τ makes timing inaccurate.
         const axis = a.axis
         const invI = this.invInertiaAbout(a.b1, axis) + this.invInertiaAbout(a.b2, axis)
-        const tau = invI > 0 ? (num(a.part, 'noLoadSpeed') / num(a.part, 'stallTorque')) / invI : Infinity
+        const w0 = num(a.part, 'noLoadSpeed')
+        const tau = invI > 0 ? (w0 / num(a.part, 'stallTorque')) / invI : Infinity
         if (tau < 20 * this.dt) {
           this.notes.push(`${a.name} reaches full speed in about ${(tau * 1000).toFixed(1)} ms, which is only ${Math.max(1, Math.round(tau / this.dt))} steps. Use a finer step rate for accurate spin-up timing.`)
         }
@@ -406,6 +428,36 @@ export class Simulation {
   private toWorld(b: number, local: Vec3): Vec3 {
     const { position, rotation } = this.bodyPose(b)
     return add(position, rotate(rotation, local))
+  }
+
+  get gravity(): Vec3 {
+    return this.test.gravity
+  }
+
+  angularVelocity(b: number): Vec3 {
+    return fromV(this.bodies[b].angvel())
+  }
+
+  /** Velocity of a point fixed to body b (world), m/s. */
+  pointVelocity(b: number, point: Vec3): Vec3 {
+    return this.velocityAt(b, point)
+  }
+
+  /** Distance along a ray to the nearest collider (ground included), ignoring one body. null = nothing within maxDist. */
+  castRay(origin: Vec3, dir: Vec3, maxDist: number, excludeBody: number): number | null {
+    const ray = new RAPIER.Ray(v3(origin), v3(dir))
+    if (this.t === 0) {
+      // Rapier's scene index is only built by the first step: check each collider directly until then.
+      let best: number | null = null
+      for (const c of this.colliders) {
+        if (excludeBody >= 0 && c.body === excludeBody) continue
+        const toi = c.collider.castRay(ray, maxDist, true)
+        if (toi >= 0 && (best === null || toi < best)) best = toi
+      }
+      return best
+    }
+    const hit = this.world.castRay(ray, maxDist, true, undefined, undefined, undefined, excludeBody >= 0 ? this.bodies[excludeBody] : undefined)
+    return hit ? hit.timeOfImpact : null
   }
 
   private velocityAt(b: number, point: Vec3): Vec3 {
@@ -456,12 +508,14 @@ export class Simulation {
       this.capture = []
       before = this.bodies.flatMap((b) => [fromV(b.linvel()), fromV(b.angvel())])
     }
+    this.controller?.beforeStep(dt)
     for (const a of this.actuators) this.applyActuator(a, dt)
     this.applyLoads(dt)
     this.applyWind(dt)
     this.world.step()
     this.t += dt
     for (const a of this.actuators) this.readActuator(a)
+    this.controller?.afterStep(dt)
     if (recording) {
       const forces = this.captureForces(before!, dt)
       this.capture = null
@@ -533,19 +587,29 @@ export class Simulation {
     const b2 = this.bodies[a.b2]
     const axis = rotate(fromQ(b1.rotation()), a.axis)
 
-    if (a.kind === 'motor') {
-      // DC motor line: T = Tstall · (command − ω/ω₀), limited to ±Tstall.
+    if (a.kind === 'motor' || a.kind === 'servo') {
+      // DC motor line: T = Tstall · (command − ω/ω₀). The command is voltage ÷ rated voltage.
+      // A servo is the same kind of motor with its own controller: command = how far it is
+      // from its target (full beyond SERVO_BAND), times its supply voltage ÷ rated voltage.
+      const servo = a.kind === 'servo'
+      let command = a.command
+      if (servo) command = a.target === null ? NaN : clamp((a.target - a.position) / SERVO_BAND, -1, 1) * a.supply
+      if (a.coast || Number.isNaN(command)) {
+        a.effort = 0
+        return
+      }
       const stall = num(a.part, 'stallTorque')
-      const w0 = num(a.part, 'noLoadSpeed')
+      const w0 = num(a.part, servo ? 'speed' : 'noLoadSpeed')
       const w = dot(sub(fromV(b2.angvel()), fromV(b1.angvel())), axis)
-      let torque = w0 > 0 ? stall * (a.command - w / w0) : stall * a.command
-      torque = clamp(torque, -stall, stall)
+      const peak = stall * Math.max(1, Math.abs(servo ? a.supply : command))
+      let torque = w0 > 0 ? stall * (command - w / w0) : stall * command
+      torque = clamp(torque, -peak, peak)
       let impulse = torque * dt
       if (w0 > 0) {
         // Never push past the speed the motor would settle at in one step (keeps light shafts stable).
         const invI = this.invInertiaAbout(a.b1, axis) + this.invInertiaAbout(a.b2, axis)
         if (invI > 0) {
-          const limit = Math.abs((a.command * w0 - w) / invI)
+          const limit = Math.abs((command * w0 - w) / invI)
           impulse = clamp(impulse, -limit, limit)
         }
       }
@@ -599,7 +663,7 @@ export class Simulation {
     const b2 = this.bodies[a.b2]
     const r1 = fromQ(b1.rotation())
     const axis = rotate(r1, a.axis)
-    if (a.kind === 'motor' || a.kind === 'hinge') {
+    if (a.kind === 'motor' || a.kind === 'hinge' || a.kind === 'servo') {
       const rel = quatMultiply(qInv(r1), fromQ(b2.rotation()))
       a.position = 2 * Math.atan2(dot([rel[0], rel[1], rel[2]], a.axis), rel[3])
       a.speed = dot(sub(fromV(b2.angvel()), fromV(b1.angvel())), axis)
@@ -667,7 +731,7 @@ export class Simulation {
     })
     const actuators = new Float32Array(this.actuators.length * 3)
     this.actuators.forEach((a, i) => actuators.set([a.position, a.speed, a.effort], i * 3))
-    this.frames.push({ t: this.t, poses, actuators, forces })
+    this.frames.push({ t: this.t, poses, actuators, forces, extra: this.controller?.record?.() })
     this.nextFrame = this.frames.length * this.frameInterval
   }
 

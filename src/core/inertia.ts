@@ -81,6 +81,11 @@ export function partInertia(part: Part): PartInertia {
     case 'hinge':
       inertia = boxInertia(mass, n(p, 'size'), h, n(p, 'size'))
       break
+    default: {
+      // Electronics: a solid box of the part's outline (modules are small; this is close enough).
+      const [sx, sy, sz] = def.box ? def.box(p) : [h, h, h]
+      inertia = boxInertia(mass, sx, sy, sz)
+    }
   }
   return { mass, comLocal, inertia }
 }

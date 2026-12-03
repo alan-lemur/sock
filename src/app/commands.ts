@@ -62,6 +62,7 @@ export const COMMANDS: Command[] = [
   // View
   { id: 'view.projection', label: 'Toggle Perspective / Orthographic', category: 'View', shortcut: '5', run: () => useUi.getState().toggleProjection() },
   { id: 'view.theme', label: 'Toggle Light / Dark Theme', category: 'View', run: () => useUi.getState().toggleTheme() },
+  { id: 'view.wires', label: 'Show / Hide Wires', category: 'View', run: () => useUi.getState().set({ showWires: !useUi.getState().showWires }) },
   { id: 'view.palette', label: 'Command Palette', category: 'Help', shortcut: 'mod+k', run: () => useUi.getState().set({ paletteOpen: true }) },
 
   // Tools

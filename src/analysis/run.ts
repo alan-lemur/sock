@@ -96,7 +96,7 @@ export class AnalysisRun {
       if (asm.beams.length > 0) this.assemblies.set(b, asm)
     }
     for (const j of sim.joints) this.jointPeaks.push({ name: j.name, value: 0, value2: 0, t: 0, frame: 0 })
-    for (const a of sim.actuators) this.actuatorPeaks.push({ name: a.name, quantity: a.kind === 'motor' ? 'torque' : 'force', value: 0, t: 0, frame: 0, utilization: NaN })
+    for (const a of sim.actuators) this.actuatorPeaks.push({ name: a.name, quantity: a.kind === 'motor' || a.kind === 'servo' ? 'torque' : 'force', value: 0, t: 0, frame: 0, utilization: NaN })
     const connNames = new Map(design.connections.map((c) => [c.id, `${this.partNames.get(c.a)} ↔ ${this.partNames.get(c.b)}`]))
     for (const c of sim.internalConnections) this.connectionPeaks.set(c.id, { name: connNames.get(c.id) ?? c.name, value: 0, value2: 0, t: 0, frame: 0, utilization: NaN })
   }
@@ -215,7 +215,7 @@ export class AnalysisRun {
     })
     sim.actuators.forEach((a, ai) => {
       const effort = Math.abs(frame.actuators[ai * 3 + 2])
-      const rating = a.kind === 'motor' ? Number(a.part.params.stallTorque) : a.kind === 'piston' ? Number(a.part.params.maxForce) : NaN
+      const rating = a.kind === 'motor' || a.kind === 'servo' ? Number(a.part.params.stallTorque) : a.kind === 'piston' ? Number(a.part.params.maxForce) : NaN
       const peak = this.actuatorPeaks[ai]
       if (effort > peak.value) Object.assign(peak, { value: effort, t: frame.t, frame: i, utilization: rating > 0 ? effort / rating : NaN })
     })

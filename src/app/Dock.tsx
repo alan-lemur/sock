@@ -11,7 +11,10 @@ import { LayersPanel } from './panels/LayersPanel'
 import { LibraryPanel } from './panels/LibraryPanel'
 import { MaterialsPanel } from './panels/MaterialsPanel'
 import { PropertiesPanel } from './panels/PropertiesPanel'
-import { ConsolePanel, LogicPanel } from './panels/SmallPanels'
+import { ConsolePanel } from './panels/SmallPanels'
+import { CodePanel } from './panels/CodePanel'
+import { SerialPanel } from './panels/SerialPanel'
+import { WiringPanel } from './panels/WiringPanel'
 import { ResultsPanel } from './panels/ResultsPanel'
 import { GraphsPanel } from './panels/GraphsPanel'
 import { ControlsPanel } from './panels/ControlsPanel'
@@ -34,7 +37,9 @@ const components: Record<string, FunctionComponent<IDockviewPanelProps>> = {
   library: LibraryPanel,
   materials: MaterialsPanel,
   results: ResultsPanel,
-  logic: LogicPanel,
+  wiring: WiringPanel,
+  code: CodePanel,
+  serial: SerialPanel,
   console: ConsolePanel,
   timeline: TimelinePanel,
   graphs: GraphsPanel,
